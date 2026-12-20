@@ -8,7 +8,14 @@ use audio_capture::State;
 use egui::{Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, Ui, pos2, vec2};
 use render_engine::{Layout, Rect as Viewport, Scale};
 
-fn mono_text(p: &egui::Painter, at: egui::Pos2, anchor: Align2, s: impl ToString, size: f32, color: Color32) {
+fn mono_text(
+    p: &egui::Painter,
+    at: egui::Pos2,
+    anchor: Align2,
+    s: impl ToString,
+    size: f32,
+    color: Color32,
+) {
     p.text(at, anchor, s, FontId::monospace(size), color);
 }
 
@@ -44,7 +51,11 @@ fn draw_module_order_controls(
             vec2(cell_w, h),
         );
         let resp = ui
-            .interact(cell, ui.scope_id().with(("mod_ctl", kind.index(), idx)), Sense::click())
+            .interact(
+                cell,
+                ui.scope_id().with(("mod_ctl", kind.index(), idx)),
+                Sense::click(),
+            )
             .on_hover_text(tip);
         if resp.hovered() {
             ui.painter()
@@ -54,9 +65,21 @@ fn draw_module_order_controls(
         let c = cell.center();
         let col = if resp.hovered() { pal.accent } else { pal.text };
         let tri = match sym {
-            "<" => vec![pos2(c.x - 2.6, c.y), pos2(c.x + 2.0, c.y - 2.6), pos2(c.x + 2.0, c.y + 2.6)],
-            ">" => vec![pos2(c.x + 2.6, c.y), pos2(c.x - 2.0, c.y - 2.6), pos2(c.x - 2.0, c.y + 2.6)],
-            _ => vec![pos2(c.x, c.y - 2.6), pos2(c.x - 2.8, c.y + 2.0), pos2(c.x + 2.8, c.y + 2.0)],
+            "<" => vec![
+                pos2(c.x - 2.6, c.y),
+                pos2(c.x + 2.0, c.y - 2.6),
+                pos2(c.x + 2.0, c.y + 2.6),
+            ],
+            ">" => vec![
+                pos2(c.x + 2.6, c.y),
+                pos2(c.x - 2.0, c.y - 2.6),
+                pos2(c.x - 2.0, c.y + 2.6),
+            ],
+            _ => vec![
+                pos2(c.x, c.y - 2.6),
+                pos2(c.x - 2.8, c.y + 2.0),
+                pos2(c.x + 2.8, c.y + 2.0),
+            ],
         };
         ui.painter()
             .add(egui::Shape::convex_polygon(tri, col, Stroke::NONE));
@@ -81,7 +104,11 @@ fn draw_loudness_module(
 ) {
     let p = ui.painter_at(r);
     p.rect_filled(r, 0.0, pal.meter_bg);
-    p.vline(r.left(), r.y_range(), Stroke::new(1.0, pal.border.gamma_multiply(0.75)));
+    p.vline(
+        r.left(),
+        r.y_range(),
+        Stroke::new(1.0, pal.border.gamma_multiply(0.75)),
+    );
 
     let frame = data.snapshot;
     let mut peaks = [0.0_f32; 2];
@@ -143,7 +170,7 @@ fn draw_loudness_module(
     for i in 0..2 {
         let x0 = bars_left + i as f32 * (bar_w + bar_gap);
         let track = Rect::from_min_max(pos2(x0, top), pos2(x0 + bar_w, bottom));
-        p.rect_filled(track, 0.0, Color32::from_rgb(16, 19, 25));
+        p.rect_filled(track, 0.0, pal.control_bg);
 
         let db = (20.0 * peaks[i].max(1e-6).log10()).clamp(-60.0, 0.0);
         let fill_top = y_for_db(db);
@@ -227,7 +254,10 @@ fn draw_loudness_module(
 
     // Click to cycle Loudness mode (avoid overlapping order arrows when expanded)
     let click_rect = if expanded {
-        Rect::from_min_max(r.min, pos2(r.right(), (r.bottom() - 22.0).max(r.top() + 1.0)))
+        Rect::from_min_max(
+            r.min,
+            pos2(r.right(), (r.bottom() - 22.0).max(r.top() + 1.0)),
+        )
     } else {
         r
     };
@@ -243,13 +273,24 @@ fn draw_loudness_module(
 fn draw_vu_module(ui: &mut Ui, r: Rect, data: &Dashboard<'_>, pal: ThemePalette) {
     let p = ui.painter_at(r);
     p.rect_filled(r, 0.0, pal.meter_bg);
-    p.vline(r.left(), r.y_range(), Stroke::new(1.0, pal.border.gamma_multiply(0.75)));
+    p.vline(
+        r.left(),
+        r.y_range(),
+        Stroke::new(1.0, pal.border.gamma_multiply(0.75)),
+    );
 
     let vu = data.snapshot.map_or(-24.0, |f| f.levels.vu);
     let norm = ((vu + 20.0) / 23.0).clamp(0.0, 1.0);
     let zero_x = r.left() + 10.0 + (r.width() - 20.0) * (20.0 / 23.0);
 
-    mono_text(&p, pos2(r.left() + 8.0, r.top() + 10.0), Align2::LEFT_CENTER, "VU", 10.0, pal.muted);
+    mono_text(
+        &p,
+        pos2(r.left() + 8.0, r.top() + 10.0),
+        Align2::LEFT_CENTER,
+        "VU",
+        10.0,
+        pal.muted,
+    );
     let reading = if data.snapshot.is_some() {
         format!("{vu:+.1} VU")
     } else {
@@ -269,7 +310,7 @@ fn draw_vu_module(ui: &mut Ui, r: Rect, data: &Dashboard<'_>, pal: ThemePalette)
         pos2(r.right() - 10.0, r.center().y + 8.0),
     );
     if bar.width() > 20.0 {
-        p.rect_filled(bar, 1.0, Color32::from_rgb(18, 22, 29));
+        p.rect_filled(bar, 1.0, pal.control_bg);
         let fill_x = bar.left() + bar.width() * norm;
         if fill_x > bar.left() {
             let safe_end = fill_x.min(zero_x);
@@ -288,12 +329,177 @@ fn draw_vu_module(ui: &mut Ui, r: Rect, data: &Dashboard<'_>, pal: ThemePalette)
                 );
             }
         }
-        p.vline(zero_x, (bar.top() - 3.0)..=(bar.bottom() + 3.0), Stroke::new(1.2, pal.warn));
-        for &(val, lbl) in &[(-20.0, "-20"), (-10.0, "-10"), (-3.0, "-3"), (0.0, "0"), (3.0, "+3")] {
+        p.vline(
+            zero_x,
+            (bar.top() - 3.0)..=(bar.bottom() + 3.0),
+            Stroke::new(1.2, pal.warn),
+        );
+        for &(val, lbl) in &[
+            (-20.0, "-20"),
+            (-10.0, "-10"),
+            (-3.0, "-3"),
+            (0.0, "0"),
+            (3.0, "+3"),
+        ] {
             let tx = bar.left() + bar.width() * ((val + 20.0) / 23.0);
-            mono_text(&p, pos2(tx, bar.bottom() + 10.0), Align2::CENTER_CENTER, lbl, 8.5, pal.muted);
+            mono_text(
+                &p,
+                pos2(tx, bar.bottom() + 10.0),
+                Align2::CENTER_CENTER,
+                lbl,
+                8.5,
+                pal.muted,
+            );
         }
     }
+}
+
+#[derive(Default)]
+pub(super) struct Divider {
+    hover: Option<(egui::Id, f64)>,
+    dragging: Option<(egui::Id, f32)>,
+}
+
+impl Divider {
+    const DELAY: f64 = 3.0;
+
+    fn show(
+        &mut self,
+        ui: &mut Ui,
+        strip: Rect,
+        rects: &[(ModuleKind, Rect)],
+        s: &mut Settings,
+        pal: ThemePalette,
+    ) {
+        let (now, press, pos) = ui.input(|i| {
+            (
+                i.time,
+                i.pointer
+                    .primary_pressed()
+                    .then(|| i.pointer.press_origin())
+                    .flatten(),
+                i.pointer.interact_pos(),
+            )
+        });
+        let mut over = false;
+        let popup = egui::Popup::is_any_open(ui.ctx());
+        for pair in rects.windows(2) {
+            let [(left, a), (right, b)] = [pair[0], pair[1]];
+            let x = a.right();
+            let id = ui
+                .scope_id()
+                .with(("meter_divider", left.index(), right.index()));
+            let zone = Rect::from_center_size(
+                pos2(x, strip.center().y),
+                vec2(
+                    14.0_f32.min(a.width()).min(b.width()),
+                    (strip.height() - 16.).max(0.),
+                ),
+            );
+            // Reserve this lane even when pressing before the hover delay.
+            ui.interact(zone, id, Sense::click_and_drag());
+            let hovered = !popup && self.dragging.is_none() && ui.rect_contains_pointer(zone);
+            if !popup
+                && self.dragging.is_none()
+                && let Some(origin) = press.filter(|p| zone.contains(*p))
+                && ui.ctx().layer_id_at(origin) == Some(ui.layer_id())
+            {
+                self.dragging = Some((id, origin.x - x));
+            }
+            let grab = self.dragging.filter(|(key, _)| *key == id);
+            let mut ready = grab.is_some();
+            if hovered || ready {
+                over = true;
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                if self.hover.map(|h| h.0) != Some(id) {
+                    self.hover = Some((id, now));
+                }
+                let elapsed = now - self.hover.unwrap().1;
+                ready |= elapsed >= Self::DELAY;
+                if let Some((_, offset)) = grab {
+                    if let Some(pos) = pos {
+                        resize_pair(s, strip.width(), pair[0], pair[1], pos.x - offset - x);
+                    }
+                } else if !ready {
+                    ui.ctx()
+                        .request_repaint_after(std::time::Duration::from_secs_f64(
+                            Self::DELAY - elapsed,
+                        ));
+                }
+            }
+            let stroke = if ready {
+                Stroke::new(6., pal.accent)
+            } else if hovered {
+                Stroke::new(1.5, pal.accent.gamma_multiply(0.8))
+            } else {
+                Stroke::new(1., pal.border.gamma_multiply(0.75))
+            };
+            ui.painter().vline(x, strip.y_range(), stroke);
+            if ready {
+                let center = pos2(x, strip.center().y);
+                ui.painter().rect_filled(
+                    Rect::from_center_size(center, vec2(14., 30.)),
+                    6.,
+                    pal.accent,
+                );
+                for dx in [-2., 2.] {
+                    ui.painter().vline(
+                        x + dx,
+                        (center.y - 6.)..=(center.y + 6.),
+                        Stroke::new(1., pal.accent_text),
+                    );
+                }
+            }
+        }
+        if !over {
+            self.hover = None;
+        }
+        if !over || !ui.input(|i| i.pointer.primary_down()) {
+            self.dragging = None;
+        }
+    }
+}
+
+// Preserve the pair's combined width. Loudness uses pixels, other meters use
+// relative weights, so convert through the current pixels per unit of weight.
+fn resize_pair(
+    s: &mut Settings,
+    width: f32,
+    left: (ModuleKind, Rect),
+    right: (ModuleKind, Rect),
+    delta: f32,
+) {
+    if delta == 0. {
+        return;
+    }
+    let flex = if left.0 == ModuleKind::Loudness {
+        right
+    } else {
+        left
+    };
+    let unit = flex.1.width() / s.modules.weight(flex.0);
+    if unit <= 0. {
+        return;
+    }
+    let limits = |kind: ModuleKind| {
+        if kind == ModuleKind::Loudness {
+            (138., loudness_width(width, 0.5), loudness_width(width, 2.5))
+        } else {
+            let base = unit * kind.default_weight();
+            (base, (base * 0.5).max(42.), base * 2.5)
+        }
+    };
+    let (la, lmin, lmax) = limits(left.0);
+    let (ra, rmin, rmax) = limits(right.0);
+    let (a, b) = (left.1.width(), right.1.width());
+    let low = (lmin - a).max(b - rmax).min(0.);
+    let high = (lmax - a).min(b - rmin).max(0.);
+    let shift = delta.clamp(low, high);
+    if shift == 0. {
+        return;
+    }
+    s.modules.scale[left.0.index()] = ((a + shift) / la).clamp(0.5, 2.5);
+    s.modules.scale[right.0.index()] = ((b - shift) / ra).clamp(0.5, 2.5);
 }
 
 fn loudness_width(strip_w: f32, scale: f32) -> f32 {
@@ -302,7 +508,11 @@ fn loudness_width(strip_w: f32, scale: f32) -> f32 {
     (138.0 * scale).clamp(min_w, max_w)
 }
 
-fn compute_module_rects(strip: Rect, active: &[ModuleKind], s: &Settings) -> Vec<(ModuleKind, Rect)> {
+fn compute_module_rects(
+    strip: Rect,
+    active: &[ModuleKind],
+    s: &Settings,
+) -> Vec<(ModuleKind, Rect)> {
     if active.is_empty() || strip.width() < 2.0 || strip.height() < 2.0 {
         return Vec::new();
     }
@@ -330,7 +540,10 @@ fn compute_module_rects(strip: Rect, active: &[ModuleKind], s: &Settings) -> Vec
         } else {
             flex_avail * (s.modules.weight(kind) / flex_weight.max(0.01))
         };
-        let rect = Rect::from_min_max(pos2(x, strip.top()), pos2((x + w).min(strip.right()), strip.bottom()));
+        let rect = Rect::from_min_max(
+            pos2(x, strip.top()),
+            pos2((x + w).min(strip.right()), strip.bottom()),
+        );
         out.push((kind, rect));
         x = rect.right();
     }
@@ -369,7 +582,14 @@ impl Controls {
         let active_modules = s.modules.active();
         let module_rects = compute_module_rects(strip, &active_modules, s);
         let ppp = ui.ctx().pixels_per_point();
-        let to_vp = |r: Rect| Viewport::new(r.left() * ppp, r.top() * ppp, r.width() * ppp, r.height() * ppp);
+        let to_vp = |r: Rect| {
+            Viewport::new(
+                r.left() * ppp,
+                r.top() * ppp,
+                r.width() * ppp,
+                r.height() * ppp,
+            )
+        };
 
         let mut layout = Layout::default();
         let rate = data
@@ -392,21 +612,31 @@ impl Controls {
         }
 
         for &(kind, rect) in &module_rects {
+            // The window drag must never compete with a divider.
+            let mut body = rect;
+            let margin = 7.0_f32.min(rect.width() * 0.5);
+            if rect.left() > strip.left() {
+                body.min.x += margin;
+            }
+            if rect.right() < strip.right() {
+                body.max.x -= margin;
+            }
             if rect.width() < 8.0 || rect.height() < 8.0 {
                 continue;
             }
-            // Crisp vertical separator between adjacent modules
-            if rect.left() > strip.left() + 0.5 && kind != ModuleKind::Loudness && kind != ModuleKind::Vu {
-                ui.painter().vline(
-                    rect.left(),
-                    rect.y_range(),
-                    Stroke::new(1.0, pal.border.gamma_multiply(0.75)),
-                );
-            }
             match kind {
+                ModuleKind::WaveTerrain => {
+                    self.terrain.paint(ui, rect, data.snapshot, s);
+                    if ui
+                        .interact(body, ui.scope_id().with("terrain_drag"), Sense::drag())
+                        .drag_started()
+                    {
+                        *action = Some(Action::Drag);
+                    }
+                }
                 ModuleKind::Waveform => {
-                    layout.waveform = to_vp(rect);
-                    let drag = ui.interact(rect, ui.scope_id().with("wave_drag"), Sense::drag());
+                    layout.waveform = to_vp(crate::terrain::split_wave(ui, rect, data.snapshot, s));
+                    let drag = ui.interact(body, ui.scope_id().with("wave_drag"), Sense::drag());
                     if drag.drag_started_by(egui::PointerButton::Primary) {
                         *action = Some(Action::Drag);
                     }
@@ -422,27 +652,36 @@ impl Controls {
                         let rem = secs - mins as f64 * 60.0;
                         let tc = format!("{mins:02}:{rem:05.2}  ·  {}Hz", rate);
                         let p = ui.painter_at(rect);
-                        let badge = Rect::from_min_size(pos2(rect.left() + 6.0, rect.bottom() - 22.0), vec2(150.0, 17.0));
+                        let badge = Rect::from_min_size(
+                            pos2(rect.left() + 6.0, rect.bottom() - 22.0),
+                            vec2(150.0, 17.0),
+                        );
                         p.rect_filled(badge, CornerRadius::same(1), pal.toolbar_bg);
-                        mono_text(&p, badge.center(), Align2::CENTER_CENTER, tc, 10.0, pal.text);
+                        mono_text(
+                            &p,
+                            badge.center(),
+                            Align2::CENTER_CENTER,
+                            tc,
+                            10.0,
+                            pal.text,
+                        );
                     }
                 }
                 ModuleKind::Loudness => {
-                    draw_loudness_module(
-                        ui,
-                        rect,
-                        s,
-                        data,
-                        pal,
-                        &mut self.peak_hold_db,
-                        expanded,
-                    );
+                    draw_loudness_module(ui, rect, s, data, pal, &mut self.peak_hold_db, expanded);
                 }
                 ModuleKind::Spectrum => {
                     layout.spectrum = to_vp(rect);
-                    let hover = ui.interact(rect, ui.scope_id().with("spec_hover"), Sense::click_and_drag());
+                    let hover = ui.interact(
+                        body,
+                        ui.scope_id().with("spec_hover"),
+                        Sense::click_and_drag(),
+                    );
                     if hover.drag_started_by(egui::PointerButton::Primary) {
                         *action = Some(Action::Drag);
+                    }
+                    if let Some(pos)=hover.hover_pos().filter(|_| !egui::Popup::is_any_open(ui.ctx())) {
+                        crate::piano::paint(ui, rect, pos.x, &s.view, rate, pal);
                     }
                     if let (Some(pos), Some(f)) = (hover.hover_pos(), data.snapshot) {
                         if rate > 0 && !f.smoothed_db.is_empty() {
@@ -452,12 +691,16 @@ impl Controls {
                             let k = k.max(usize::from(s.view.scale == Scale::Log));
                             if let Some(db) = f.smoothed_db.get(k) {
                                 let p = ui.painter_at(rect);
-                                p.vline(pos.x, rect.y_range(), Stroke::new(1.0, pal.muted.gamma_multiply(0.6)));
+                                p.vline(
+                                    pos.x,
+                                    rect.y_range(),
+                                    Stroke::new(1.0, pal.muted.gamma_multiply(0.6)),
+                                );
                                 mono_text(
                                     &p,
                                     pos2(rect.right() - 6.0, rect.top() + 10.0),
                                     Align2::RIGHT_CENTER,
-                                    format!("{hz:.0}Hz {db:.1}dB"),
+                                    format!("{} · {hz:.0}Hz {db:.1}dB", crate::piano::note_name(hz)),
                                     9.5,
                                     pal.accent,
                                 );
@@ -467,14 +710,14 @@ impl Controls {
                 }
                 ModuleKind::Spectrogram => {
                     layout.spectrogram = to_vp(rect);
-                    let drag = ui.interact(rect, ui.scope_id().with("sgram_drag"), Sense::drag());
+                    let drag = ui.interact(body, ui.scope_id().with("sgram_drag"), Sense::drag());
                     if drag.drag_started_by(egui::PointerButton::Primary) {
                         *action = Some(Action::Drag);
                     }
                 }
                 ModuleKind::Oscilloscope => {
                     layout.scope = to_vp(rect);
-                    let drag = ui.interact(rect, ui.scope_id().with("scope_drag"), Sense::drag());
+                    let drag = ui.interact(body, ui.scope_id().with("scope_drag"), Sense::drag());
                     if drag.drag_started_by(egui::PointerButton::Primary) {
                         *action = Some(Action::Drag);
                     }
@@ -485,7 +728,7 @@ impl Controls {
                         egui::Vec2::splat((rect.width().min(rect.height()) - 8.0).max(8.0)),
                     );
                     layout.stereo = to_vp(sq);
-                    let drag = ui.interact(rect, ui.scope_id().with("stereo_drag"), Sense::drag());
+                    let drag = ui.interact(body, ui.scope_id().with("stereo_drag"), Sense::drag());
                     if drag.drag_started_by(egui::PointerButton::Primary) {
                         *action = Some(Action::Drag);
                     }
@@ -495,7 +738,7 @@ impl Controls {
                             pos2(rect.left() + 8.0, rect.bottom() - 6.0),
                             pos2(rect.right() - 8.0, rect.bottom() - 3.0),
                         );
-                        p.rect_filled(bar, 1.0, Color32::from_rgb(24, 28, 36));
+                        p.rect_filled(bar, 1.0, pal.control_bg);
                         let cx = bar.left() + bar.width() * ((corr + 1.0) * 0.5).clamp(0.0, 1.0);
                         p.rect_filled(
                             Rect::from_center_size(pos2(cx, bar.center().y), vec2(5.0, 5.0)),
@@ -506,7 +749,7 @@ impl Controls {
                 }
                 ModuleKind::Vu => {
                     draw_vu_module(ui, rect, data, pal);
-                    let drag = ui.interact(rect, ui.scope_id().with("vu_drag"), Sense::drag());
+                    let drag = ui.interact(body, ui.scope_id().with("vu_drag"), Sense::drag());
                     if drag.drag_started_by(egui::PointerButton::Primary) {
                         *action = Some(Action::Drag);
                     }
@@ -517,6 +760,8 @@ impl Controls {
                 draw_module_order_controls(ui, rect, kind, s, pal);
             }
         }
+
+        self.divider.show(ui, strip, &module_rects, s, pal);
 
         // Status overlay when stopped or encountering an audio error (clean, unobtrusive)
         if data.snapshot.is_none() && strip.height() >= 68.0 {
@@ -529,9 +774,7 @@ impl Controls {
                 None
             };
             if let Some(text) = msg {
-                let target = module_rects
-                    .first()
-                    .map_or(strip, |(_, r)| *r);
+                let target = module_rects.first().map_or(strip, |(_, r)| *r);
                 let box_w = (text.len() as f32 * 7.2 + 24.0).min(target.width() - 16.0);
                 if box_w > 90.0 {
                     let badge = Rect::from_center_size(
@@ -579,8 +822,114 @@ impl Controls {
         );
 
         // Invisible frameless window edge/corner resize handles
-        resize_borders(ui, screen, action);
+        if self.divider.dragging.is_some() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            if matches!(action, Some(Action::Drag)) {
+                *action = None;
+            }
+        } else {
+            resize_borders(ui, screen, action);
+        }
 
         layout
+    }
+}
+
+#[cfg(test)]
+mod divider_tests {
+    use super::*;
+    use egui::{CursorIcon, Event, Modifiers, PointerButton};
+
+    #[test]
+    fn hover_delay_drag_and_leave() {
+        let ctx = egui::Context::default();
+        let mut controls = Controls::default();
+        let data = Dashboard {
+            status: &Default::default(),
+            active: false,
+            frozen: false,
+            devices: &[],
+            presets: &[],
+            snapshot: None,
+            history_seconds: 4.,
+            audio: Default::default(),
+            dsp: Default::default(),
+            fps: 60.,
+            diagnostics: "",
+            notice: "",
+            display: Default::default(),
+            monitors: &[],
+        };
+
+        let mut settings = Settings::default();
+        let strip = Rect::from_min_size(egui::Pos2::ZERO, vec2(900., 120.));
+        let active = [ModuleKind::Waveform, ModuleKind::Loudness];
+        let start = compute_module_rects(strip, &active, &settings)[0].1.right();
+        let mut frame = |time, x, press: Option<bool>| {
+            let pos = pos2(x, 60.);
+            let mut events = vec![Event::PointerMoved(pos)];
+            if let Some(pressed) = press {
+                events.push(Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                });
+            }
+            let out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(strip),
+                    time: Some(time),
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    let output = controls.show(ui, &mut settings, &data);
+                    assert!(!matches!(output.action, Some(Action::Drag)));
+                },
+            );
+            let cursor = out.platform_output.cursor_icon;
+            out.drop_without_applying_deltas();
+            cursor
+        };
+        frame(0., start, None);
+        assert_eq!(frame(0.1, start, None), CursorIcon::ResizeHorizontal);
+        frame(0.11, start + 4., Some(true));
+        assert_eq!(frame(0.12, start + 24., None), CursorIcon::ResizeHorizontal);
+        frame(0.13, start + 24., Some(false));
+        assert_eq!(frame(0.15, start + 20., None), CursorIcon::ResizeHorizontal);
+        frame(0.16, start + 20., Some(true));
+        frame(0.17, start, None);
+        frame(0.18, start, Some(false));
+        assert_eq!(frame(2.99, start, None), CursorIcon::ResizeHorizontal);
+        assert_eq!(frame(3.11, start, None), CursorIcon::ResizeHorizontal);
+        frame(3.2, start, Some(true));
+        frame(3.3, start - 40., None);
+        frame(3.4, start - 40., Some(false));
+        assert_ne!(frame(3.5, 20., None), CursorIcon::ResizeHorizontal);
+        let finish = compute_module_rects(strip, &active, &settings)[0].1.right();
+        assert!((finish - start + 40.).abs() < 0.1, "{finish} vs {start}");
+    }
+
+    #[test]
+    fn resize_leaves_other_meters_in_place() {
+        let strip = Rect::from_min_size(egui::Pos2::ZERO, vec2(1200., 120.));
+        let active = [
+            ModuleKind::Spectrum,
+            ModuleKind::Waveform,
+            ModuleKind::Loudness,
+            ModuleKind::Vu,
+        ];
+        let mut s = Settings::default();
+        for (i, dx) in [(0, 30.), (1, -30.), (2, 20.)] {
+            let before = compute_module_rects(strip, &active, &s);
+            resize_pair(&mut s, 1200., before[i], before[i + 1], dx);
+            let after = compute_module_rects(strip, &active, &s);
+            for j in 0..active.len() {
+                let shift = if i == j { dx } else { 0. };
+                assert!((after[j].1.right() - before[j].1.right() - shift).abs() < 0.01);
+            }
+            s.modules.validate().unwrap();
+        }
     }
 }

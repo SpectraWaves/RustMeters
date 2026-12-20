@@ -8,12 +8,14 @@ pub enum Channel {
     #[default]
     Mid,
     Side,
+    Pan,
 }
 
 impl Channel {
     #[inline]
     pub fn mix(self, l: f32, r: f32) -> f32 {
         match self {
+            Self::Pan => r.abs() - l.abs(),
             Self::Left => l,
             Self::Right => r,
             Self::Mid => l * 0.5 + r * 0.5,
@@ -29,6 +31,7 @@ pub struct AnalysisConfig {
     pub hop_size: usize,
     pub window: Window,
     pub channel: Channel,
+    pub secondary: Option<Channel>,
     pub attack_ms: f32,
     pub release_ms: f32,
     pub hold_ms: f32,
@@ -45,6 +48,7 @@ impl Default for AnalysisConfig {
             hop_size: 1024,
             window: Window::Hann,
             channel: Channel::Mid,
+            secondary: None,
             attack_ms: 15.,
             release_ms: 180.,
             hold_ms: 1000.,

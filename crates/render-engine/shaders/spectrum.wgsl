@@ -16,6 +16,6 @@ fn spectrum(in: Plot) -> vec4f {
     }
     let line_col = select(aqua, theme_accent(), p.options.w >= 4u);
     let fill_col = select(vec3f(0.13,0.76,0.75), theme_accent() * 0.65, p.options.w >= 4u);
-    let color = mix(mix(fill_col,line_col,edge),amber,hold*(1.0-edge));
+    let color = mix(mix(fill_col,line_col,edge),select(amber, mix(theme_accent(), vec3f(1.0), 0.55), p.options.w >= 4u),hold*(1.0-edge));
     return meter_color(color,max(max(edge,hold),fill));
 }

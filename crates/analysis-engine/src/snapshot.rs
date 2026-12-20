@@ -63,6 +63,7 @@ pub struct Snapshot {
     pub waveform_frames: u32,
     /// Oldest first, [minimum, maximum] in linear full-scale units.
     pub waveform: Vec<[f32; 2]>,
+    pub secondary: Vec<[f32; 2]>,
     /// Low, mid and high envelopes, in the same units as waveform.
     pub bands: [Vec<[f32; 2]>; 3],
     pub scope: Vec<f32>,
@@ -78,6 +79,7 @@ impl Snapshot {
             smoothed_db: Vec::with_capacity(MAX_BINS),
             peak_db: Vec::with_capacity(MAX_BINS),
             waveform: Vec::with_capacity(POINTS),
+            secondary: Vec::with_capacity(POINTS),
             bands: std::array::from_fn(|_| Vec::with_capacity(POINTS)),
             scope: Vec::with_capacity(POINTS),
             stereo: Vec::with_capacity(POINTS),

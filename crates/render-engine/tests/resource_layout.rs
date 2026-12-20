@@ -142,6 +142,7 @@ fn exercise(device: &Device, queue: &Queue, format: TextureFormat) {
         smoothed_db: vec![-36.; 513],
         peak_db: vec![-12.; 513],
         waveform: vec![[-1., 1.]; 128],
+        secondary: vec![],
         waveform_frames: 48_000,
         bands: std::array::from_fn(|_| vec![[-0.7, 0.8]; 128]),
         scope: vec![0.; 128],
@@ -185,6 +186,27 @@ fn exercise(device: &Device, queue: &Queue, format: TextureFormat) {
     assert!(meters.stats().uploaded_bytes - before.uploaded_bytes < 512);
     let recolored = read_image(device, queue, format, &meters);
     assert_ne!(pixel(&recolored, 255, 60), rgb(255, 60));
+
+    // Switch styles on the same frozen frame. A pure side signal must cross
+    // the center horizontally, with a halo only in Glow mode.
+    let mut stereo = s.clone();
+    stereo.stereo = vec![[0.5, -0.5], [-0.5, 0.5]];
+    view.stereo_style = render_engine::StereoStyle::Trace;
+    meters.prepare(device, queue, &view, &layout, Some(&stereo));
+    let trace = read_image(device, queue, format, &meters);
+    assert!(pixel(&trace, 64, 192)[2] > 60);
+    assert!(pixel(&trace, 64, 194)[2] < 5);
+    view.stereo_style = render_engine::StereoStyle::Glow;
+    meters.prepare(device, queue, &view, &layout, Some(&stereo));
+    let glow = read_image(device, queue, format, &meters);
+    assert!(pixel(&glow, 64, 194)[2] > pixel(&trace, 64, 194)[2]);
+    assert!(pixel(&glow, 88, 192)[2] > 60);
+    view.stereo_width = 0.5;
+    meters.prepare(device, queue, &view, &layout, Some(&stereo));
+    let narrow = read_image(device, queue, format, &meters);
+    assert!(pixel(&narrow, 88, 192)[2] < 5);
+    view.stereo_style = render_engine::StereoStyle::Dots;
+    view.stereo_width = 1.;
 
     let large = Layout {
         spectrogram: Rect::new(0., 0., WIDTH as f32, HEIGHT as f32),
@@ -308,6 +330,16 @@ fn exercise(device: &Device, queue: &Queue, format: TextureFormat) {
         assert!(pixel(&image, 64, 26)[0] > 70);
     }
     assert!(meters.stats().uploaded_bytes - upload < 1024);
+
+    view.color_mode = render_engine::WaveformColorMode::ColorMap;
+    view.palette = Palette::Grey;
+    meters.prepare(device, queue, &view, &bar, Some(&s));
+    let grey = read_image(device, queue, format, &meters);
+    view.palette = Palette::Plasma;
+    meters.prepare(device, queue, &view, &bar, Some(&s));
+    let plasma = read_image(device, queue, format, &meters);
+    assert_ne!(pixel(&grey, 192, 39), pixel(&plasma, 192, 39));
+    view.color_mode = render_engine::WaveformColorMode::MultiBand;
 
     // HiDPI shader scaling (4K 200% and 8K 400%) renders cleanly with zero layout breakage.
     for dpi in [1.5_f32, 2.0, 4.0] {

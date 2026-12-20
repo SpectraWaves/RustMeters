@@ -119,6 +119,13 @@ pub fn show(ui: &mut Ui, s: &mut Settings) {
     ui.checkbox(&mut a.extended, "Stereo, scope and loudness");
     if a.extended {
         ui.checkbox(&mut v.multiband, "Three-band waveform");
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Stereometer");
+            for style in render_engine::StereoStyle::ALL {
+                ui.selectable_value(&mut v.stereo_style, style, format!("{style:?}"));
+            }
+        });
+        ui.add(Slider::new(&mut v.stereo_width, 0.5..=2.0).text("Stereo display width").suffix("×"));
         ui.add(Slider::new(&mut a.vu_reference_db, -36.0..=0.).text("0 VU (dBFS sine)"));
     } else {
         v.multiband = false;

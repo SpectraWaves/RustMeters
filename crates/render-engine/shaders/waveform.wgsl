@@ -16,15 +16,12 @@ fn ribbon(in: Plot) -> vec4f {
     var core_boost = 0.18;
 
     if p.options.w == 4u {
-        // Authentic MiniMeters Multi-Band Direct look: hot pink/coral bass,
-        // vibrant electric sky-blue mids, bright magenta/violet/white highs.
         bg = theme_meter_bg();
-        let bass = vec3f(1.00, 0.23, 0.44);
-        let mids = vec3f(0.24, 0.65, 1.00);
-        let treble = vec3f(0.92, 0.46, 1.00);
+        let mids = theme_accent();
+        let bass = mix(bg, mids, 0.86);
+        let treble = mix(mids, vec3f(1.0), 0.58);
         hue = bass * weight.x + mids * mid_share + treble * weight.y;
-        // Boost saturation/punch on transients
-        hue = saturate(hue * 1.12);
+
         core_boost = 0.42;
     } else if p.options.w == 5u {
         // Static theme color

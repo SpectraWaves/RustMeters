@@ -76,6 +76,8 @@ fn floating_strip_and_settings_drawer_render_cleanly() {
     let (mut capture, rx) = Capture::new().unwrap();
     let mut settings = app_config::Settings::default();
     assert!(settings.floating);
+    settings.analysis.channel = analysis_engine::Channel::Mid;
+    settings.waveform.channel_2 = app_config::Channel2::Side;
     let mut worker = Worker::spawn(rx, settings.analysis_config()).unwrap();
     worker.set_low_latency(true);
     let mut controls = ui_framework::Controls::default();
@@ -134,14 +136,15 @@ fn floating_strip_and_settings_drawer_render_cleanly() {
                 let out = controls.show(ui, &mut settings, &data);
                 assert!(out.action.is_none());
                 assert!(out.plots.waveform.width > 800. * scale);
-                assert!(out.plots.waveform.height >= 120. * scale);
+                assert!(out.plots.waveform.height >= 60. * scale);
+                assert!(out.plots.waveform.height <= 100. * scale);
             });
             assert!(!output.shapes.is_empty());
             output.drop_without_applying_deltas();
         }
     }
 
-    // Enable all 7 modules and confirm every GPU plot gets a valid viewport.
+    // Enable all modules and confirm every GPU plot gets a valid viewport.
     for kind in app_config::ModuleKind::ALL {
         settings.modules.set_enabled(kind, true);
     }

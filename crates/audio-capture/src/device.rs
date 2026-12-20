@@ -27,7 +27,10 @@ impl SourceAccessPolicy {
             Self::SystemOutputOnly => category == SourceCategory::SystemOutput,
             Self::InputOnly => category == SourceCategory::AudioInput,
             Self::AppAndDawOnly => {
-                matches!(category, SourceCategory::Application | SourceCategory::DawBridge)
+                matches!(
+                    category,
+                    SourceCategory::Application | SourceCategory::DawBridge
+                )
             }
         }
     }
@@ -41,14 +44,21 @@ pub const DEFAULT_DAW_BRIDGE_PORT: u16 = 47291;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Source {
-    /// A Windows render endpoint ID. None follows the default OS output endpoint.
+    /// Windows render endpoint ID or Linux sink name. None follows default output.
     Loopback(Option<String>),
+    #[cfg(target_os = "linux")]
+    ApplicationStream { index: u32, name: String },
     /// An opaque CPAL device ID. None follows the default audio input.
     Input(Option<String>),
     /// Per-application / per-DAW Windows WASAPI process loopback (Win 10 20348+ / Win 11).
-    Process { pid: u32, name: String },
+    Process {
+        pid: u32,
+        name: String,
+    },
     /// Local DAW / plugin bridge listening over `audio-ipc` on `127.0.0.1:<port>`.
-    DawBridge { port: u16 },
+    DawBridge {
+        port: u16,
+    },
     Demo,
     Silence,
 }
@@ -59,13 +69,15 @@ impl Source {
             Self::Loopback(_) => SourceCategory::SystemOutput,
             Self::Input(_) => SourceCategory::AudioInput,
             Self::Process { .. } => SourceCategory::Application,
+            #[cfg(target_os = "linux")]
+            Self::ApplicationStream { .. } => SourceCategory::Application,
             Self::DawBridge { .. } => SourceCategory::DawBridge,
             Self::Demo | Self::Silence => SourceCategory::Synthetic,
         }
     }
 
     pub fn default_os_audio() -> Self {
-        if cfg!(windows) {
+        if cfg!(any(windows, target_os = "linux")) {
             Self::Loopback(None)
         } else {
             Self::Input(None)
@@ -100,7 +112,7 @@ impl Device {
 
 pub(crate) fn defaults() -> Vec<Device> {
     vec![
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         Device::new("Default Output (All OS Audio)", Source::Loopback(None)),
         Device::new("Default Input", Source::Input(None)),
         Device::new(

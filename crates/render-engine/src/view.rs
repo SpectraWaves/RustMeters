@@ -36,6 +36,19 @@ pub enum WaveformColorMode {
     ColorMap,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u32)]
+pub enum StereoStyle {
+    #[default]
+    Dots = 0,
+    Trace = 1,
+    Glow = 2,
+}
+
+impl StereoStyle {
+    pub const ALL: [Self; 3] = [Self::Dots, Self::Trace, Self::Glow];
+}
+
 impl Palette {
     pub const ALL_COLOR_MAPS: [Self; 15] = [
         Self::Crest,
@@ -54,6 +67,17 @@ impl Palette {
         Self::Untwinxer,
         Self::Viridis,
     ];
+
+    /// Interpolate the same sRGB stops used by the GPU for CPU-painted meters.
+    pub fn sample(self, position: f32) -> [u8; 3] {
+        let stops = self.lut([0.; 3], [0.; 3]);
+        let t = position.clamp(0., 1.) * 5.;
+        let i = (t as usize).min(4);
+        std::array::from_fn(|c| {
+            let a = stops[i][c];
+            ((a + (stops[i + 1][c] - a) * (t - i as f32)) * 255.).round() as u8
+        })
+    }
 
     pub fn label(self) -> &'static str {
         match self {
@@ -133,6 +157,8 @@ pub struct View {
     pub ceiling_db: f32,
     pub gain_db: f32,
     pub history_secs: f32,
+    pub stereo_style: StereoStyle,
+    pub stereo_width: f32,
     pub multiband: bool,
     pub peak_hold: bool,
     /// A single full-band envelope, colored by the relative band levels.
@@ -155,6 +181,8 @@ impl Default for View {
             ceiling_db: 0.0,
             gain_db: 0.0,
             history_secs: 10.0,
+            stereo_style: StereoStyle::Dots,
+            stereo_width: 1.,
             multiband: false,
             peak_hold: true,
             ribbon: false,
@@ -167,6 +195,9 @@ impl Default for View {
 
 impl View {
     pub fn validate(&self) -> Result<(), &'static str> {
+        if !(0.5..=2.0).contains(&self.stereo_width) {
+            return Err("Invalid stereo display width");
+        }
         if !(-160.0..=-20.0).contains(&self.floor_db) {
             return Err("Display floor must be between -160 and -20 dB");
         }

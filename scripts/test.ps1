@@ -3,7 +3,7 @@ param([switch]$Audit, [switch]$Smoke)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 function Invoke-CargoCheck {
-    & cargo @args
+    & cargo +1.100.1-x86_64-pc-windows-msvc @args
     if ($LASTEXITCODE -ne 0) { throw "cargo $args failed" }
 }
 try {

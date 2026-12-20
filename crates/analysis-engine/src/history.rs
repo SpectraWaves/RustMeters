@@ -10,6 +10,7 @@ pub(crate) struct History {
     duration: u32,
     pub waveform_frames: u32,
     pub waveform: Envelope,
+    pub secondary: Option<(Channel, Envelope)>,
 }
 
 impl History {
@@ -21,6 +22,9 @@ impl History {
             duration: duration as u32,
             waveform_frames: 0,
             waveform: Envelope::new(duration, POINTS),
+            secondary: config
+                .secondary
+                .map(|ch| (ch, Envelope::new(duration, POINTS))),
         }
     }
 
@@ -30,6 +34,9 @@ impl History {
         self.filled = 0;
         self.waveform_frames = 0;
         self.waveform.reset();
+        if let Some((_, env)) = &mut self.secondary {
+            env.reset();
+        }
     }
 
     #[inline]
@@ -39,6 +46,9 @@ impl History {
         self.filled = (self.filled + 1).min(self.stereo.len());
         self.waveform_frames = (self.waveform_frames + 1).min(self.duration);
         self.waveform.push(sample);
+        if let Some((ch, env)) = &mut self.secondary {
+            env.push(ch.mix(l, r));
+        }
     }
 
     pub fn statistics(&self, channel: Channel) -> (Statistics, bool) {

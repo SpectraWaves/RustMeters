@@ -12,7 +12,7 @@ use history::{History, compatible};
 use resources::{Params, Resources};
 use wgpu::{Device, Queue, RenderPass, TextureFormat};
 
-pub use view::{Layout, Palette, Rect, Scale, View, WaveformColorMode};
+pub use view::{Layout, Palette, Rect, Scale, StereoStyle, View, WaveformColorMode};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Stats {
@@ -31,6 +31,8 @@ struct GeometryKey {
     header: Option<Header>,
     layout: Layout,
     scale: Scale,
+    stereo_style: StereoStyle,
+    stereo_width: f32,
     multiband: bool,
     ribbon: bool,
 }
@@ -98,6 +100,8 @@ impl Meters {
             header,
             layout: *layout,
             scale: view.scale,
+            stereo_style: view.stereo_style,
+            stereo_width: view.stereo_width,
             multiband: view.multiband,
             ribbon: view.ribbon,
         };

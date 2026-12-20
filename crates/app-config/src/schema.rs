@@ -22,6 +22,7 @@ pub struct Settings {
     pub strip_ms: u32,
     pub strip_gain_db: f32,
     pub strip_pin: bool,
+    #[serde(rename = "keep_toolbar_visible", alias = "toolbar_pinned")]
     pub toolbar_pinned: bool,
     pub loudness: Loudness,
     pub theme: ThemeName,
@@ -81,10 +82,11 @@ pub enum ModuleKind {
     Waveform,
     Spectrum,
     Loudness,
+    WaveTerrain,
 }
 
 impl ModuleKind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Oscilloscope,
         Self::Stereometer,
         Self::Spectrogram,
@@ -92,6 +94,7 @@ impl ModuleKind {
         Self::Waveform,
         Self::Spectrum,
         Self::Loudness,
+        Self::WaveTerrain,
     ];
 
     pub fn index(self) -> usize {
@@ -103,6 +106,7 @@ impl ModuleKind {
             Self::Waveform => 4,
             Self::Spectrum => 5,
             Self::Loudness => 6,
+            Self::WaveTerrain => 7,
         }
     }
 
@@ -115,12 +119,13 @@ impl ModuleKind {
             Self::Waveform => "Waveform",
             Self::Spectrum => "Spectrum",
             Self::Loudness => "Loudness",
+            Self::WaveTerrain => "Wave Terrain",
         }
     }
 
     pub fn default_weight(self) -> f32 {
         match self {
-            Self::Waveform => 4.2,
+            Self::Waveform | Self::WaveTerrain => 4.2,
             Self::Spectrum => 2.6,
             Self::Spectrogram => 2.6,
             Self::Oscilloscope => 1.5,
@@ -134,19 +139,23 @@ impl ModuleKind {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ModulesConfig {
-    pub order: [ModuleKind; 7],
-    pub enabled: [bool; 7],
-    pub scale: [f32; 7],
+    #[serde(deserialize_with = "read_order")]
+    pub order: [ModuleKind; 8],
+    #[serde(deserialize_with = "read_enabled")]
+    pub enabled: [bool; 8],
+    #[serde(deserialize_with = "read_scale")]
+    pub scale: [f32; 8],
 }
 
 impl Default for ModulesConfig {
     fn default() -> Self {
-        let mut enabled = [false; 7];
+        let mut enabled = [false; 8];
         enabled[ModuleKind::Waveform.index()] = true;
         enabled[ModuleKind::Loudness.index()] = true;
         Self {
             order: [
                 ModuleKind::Waveform,
+                ModuleKind::WaveTerrain,
                 ModuleKind::Spectrum,
                 ModuleKind::Spectrogram,
                 ModuleKind::Oscilloscope,
@@ -155,7 +164,7 @@ impl Default for ModulesConfig {
                 ModuleKind::Loudness,
             ],
             enabled,
-            scale: [1.0; 7],
+            scale: [1.0; 8],
         }
     }
 }
@@ -313,7 +322,7 @@ impl ThemeName {
             Self::Ak => (0xf25f5c, 0x050507),
             Self::CloudNone => (0x7cc6fe, 0x04070e),
             Self::CoolEdit => (0x3df58b, 0x020c06),
-            Self::Corporate => (0x8fa6c2, 0x0a0d12),
+            Self::Corporate => (0x9fb3cc, 0x0a0d12),
             Self::Dsg => (0xd9f99d, 0x050705),
             Self::Foam => (0x7ae5d3, 0x050c0c),
             Self::GrowCold => (0x8ab4f8, 0x03070f),
@@ -357,6 +366,21 @@ pub enum Channel2 {
     Right,
     Mid,
     Side,
+    Pan,
+}
+
+impl Channel2 {
+    pub fn channel(self) -> Option<analysis_engine::Channel> {
+        use analysis_engine::Channel;
+        Some(match self {
+            Self::Off => return None,
+            Self::Left => Channel::Left,
+            Self::Right => Channel::Right,
+            Self::Mid => Channel::Mid,
+            Self::Side => Channel::Side,
+            Self::Pan => Channel::Pan,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -446,7 +470,7 @@ impl Default for Settings {
             strip_ms: 4000,
             strip_gain_db: 3.0,
             strip_pin: true,
-            toolbar_pinned: true,
+            toolbar_pinned: false,
             loudness: Loudness::Momentary,
             theme: ThemeName::Direct,
             modules: ModulesConfig::default(),
@@ -469,6 +493,7 @@ impl Settings {
         if self.floating {
             AnalysisConfig {
                 extended: true,
+                secondary: self.waveform.channel_2.channel(),
                 waveform_ms: self.effective_strip_ms(),
                 ..self.analysis
             }
@@ -485,6 +510,13 @@ impl Settings {
         let (accent_rgb, meter_bg_rgb) = self.theme.meter_colors();
         View {
             ribbon: self.floating,
+            // Legacy studio ramps must not override the floating theme.
+            palette: if self.floating && self.view.color_mode == WaveformColorMode::MultiBand
+                && !Palette::ALL_COLOR_MAPS.contains(&self.view.palette) {
+                Palette::Default
+            } else {
+                self.view.palette
+            },
             gain_db: if self.floating {
                 self.strip_gain_db
             } else {
@@ -557,4 +589,22 @@ impl Settings {
         }
         Ok(())
     }
+}
+
+fn read_order<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[ModuleKind; 8], D::Error> {
+    let mut values = Vec::<ModuleKind>::deserialize(d)?;
+    if values.len() == 7 { values.push(ModuleKind::WaveTerrain); }
+    values.try_into().map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
+}
+
+fn read_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[f32; 8], D::Error> {
+    let mut values = Vec::<f32>::deserialize(d)?;
+    if values.len() == 7 { values.push(1.0); }
+    values.try_into().map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
+}
+
+fn read_enabled<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[bool; 8], D::Error> {
+    let mut values = Vec::<bool>::deserialize(d)?;
+    if values.len() == 7 { values.push(false); }
+    values.try_into().map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
 }

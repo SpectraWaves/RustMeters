@@ -258,7 +258,8 @@ impl Geometry {
         for (id, rect) in layout.rects().into_iter().enumerate() {
             let start = out.len() as u32;
             if rect.visible() {
-                out.push(Strip::new(id as u32, 0.0, 1.0, 0, [0.0; 4]));
+                let style = if id == 3 { view.stereo_style as u32 } else { 0 };
+                out.push(Strip::new(id as u32, 0.0, 1.0, style, [0.0; 4]));
                 if let Some(s) = snapshot {
                     let width = (rect.width.ceil() as usize).min(MAX_WIDTH);
                     match id {
@@ -270,10 +271,31 @@ impl Geometry {
                             }
                         }
                         2 => waveform(out, &s.waveform, width, 0),
+                        3 if style != 0 => {
+                            // Connect chronological pairs within this snapshot only.
+                            let samples = &s.stereo[s.stereo.len().saturating_sub(MAX_POINTS)..];
+                            let count = samples.len().saturating_sub(1);
+                            for (i, pair) in samples.windows(2).enumerate() {
+                                let [[l, r], [next_l, next_r]] = [pair[0], pair[1]];
+                                out.push(Strip::new(
+                                    9,
+                                    (i + 1) as f32 / count as f32,
+                                    view.stereo_width,
+                                    style,
+                                    [l, r, next_l, next_r],
+                                ));
+                            }
+                        }
                         3 => {
                             for (i, p) in s.stereo.iter().take(MAX_POINTS).enumerate() {
                                 let age = i as f32 / s.stereo.len() as f32;
-                                out.push(Strip::new(9, 0.0, 1.0, 0, [p[0], p[1], age, 0.0]));
+                                out.push(Strip::new(
+                                    9,
+                                    0.0,
+                                    view.stereo_width,
+                                    0,
+                                    [p[0], p[1], age, 0.0],
+                                ));
                             }
                         }
                         4 => {

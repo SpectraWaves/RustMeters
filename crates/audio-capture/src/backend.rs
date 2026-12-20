@@ -11,10 +11,7 @@ use std::{
 use audio_core::{Format, PacketTime};
 
 use crate::{
-    AudioSink,
-    metrics::Counters,
-    provider::StreamInfo,
-    routing::AtomicRouting,
+    AudioSink, metrics::Counters, provider::StreamInfo, routing::AtomicRouting,
     transport::ProducerSlot,
 };
 
@@ -48,6 +45,12 @@ impl Session {
 }
 
 pub enum Backend {
+    #[cfg(target_os = "linux")]
+    DefaultMonitor {
+        stream: Box<Backend>,
+        name: String,
+        checked: Instant,
+    },
     Input {
         _stream: cpal::Stream,
         failed: Arc<AtomicBool>,
@@ -85,6 +88,23 @@ impl Backend {
 
     pub fn failure(&mut self) -> Option<String> {
         match self {
+            #[cfg(target_os = "linux")]
+            Self::DefaultMonitor {
+                stream,
+                name,
+                checked,
+            } => {
+                // Device discovery runs on the supervisor, never on the PCM reader.
+                if checked.elapsed() >= Duration::from_secs(2) {
+                    *checked = Instant::now();
+                    if let Ok(current) = crate::linux::default_sink()
+                        && current != *name
+                    {
+                        return Some("Default output changed".into());
+                    }
+                }
+                stream.failure()
+            }
             Self::Input { failed, .. } if failed.load(Relaxed) => {
                 Some("Input device changed or disconnected".into())
             }

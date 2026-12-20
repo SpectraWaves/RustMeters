@@ -77,24 +77,6 @@ pub fn resize_borders(ui: &mut Ui, screen: Rect, action: &mut Option<Action>) {
     }
 }
 
-/// Crisp MiniMeters-style geometric M waveform logo.
-pub fn paint_logo(p: &Painter, r: Rect, color: Color32) {
-    let w = r.width();
-    let h = r.height();
-    let x = r.left();
-    let y = r.top();
-    let pts = [
-        pos2(x + w * 0.08, y + h * 0.78),
-        pos2(x + w * 0.22, y + h * 0.20),
-        pos2(x + w * 0.40, y + h * 0.74),
-        pos2(x + w * 0.54, y + h * 0.26),
-        pos2(x + w * 0.68, y + h * 0.78),
-        pos2(x + w * 0.80, y + h * 0.42),
-        pos2(x + w * 0.92, y + h * 0.60),
-    ];
-    p.add(egui::Shape::line(pts.to_vec(), Stroke::new(1.8, color)));
-}
-
 /// 2x4 dot drag handle.
 pub fn paint_grip(p: &Painter, r: Rect, color: Color32) {
     let cx = r.center().x;

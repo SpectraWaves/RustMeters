@@ -1,0 +1,20 @@
+name: Linux
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev pkg-config libxkbcommon-x11-0 libwayland-client0 mesa-vulkan-drivers pulseaudio pulseaudio-utils xvfb
+      - run: bash scripts/build-linux.sh
+      - run: cargo test --release --workspace --locked
+      - run: xvfb-run -a target/release/desktop --smoke
+      - run: xvfb-run -a bash scripts/test-linux-monitor.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: dist/*.tar.gz

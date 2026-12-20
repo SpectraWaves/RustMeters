@@ -19,7 +19,7 @@ fn spectrogram(uv: vec2f) -> vec3f {
         end_age = u32(ceil(age+0.5*span));
     }
     if youngest >= p.ring.valid || p.ring.visible == 0.0 {
-        return base + vec3f(0.05)*frequency_grid(uv.y,size.y);
+        return select(base, theme_meter_bg(), p.options.w >= 4u) + vec3f(0.05)*frequency_grid(uv.y,size.y);
     }
     // Peak-preserving vertical reduction avoids missing narrow tones above
     // the log axis midpoint. Do not include DC on a logarithmic scale.

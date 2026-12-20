@@ -5,8 +5,7 @@ use crate::{
 };
 use analysis_engine::{Channel, Window};
 use app_config::{
-    Channel2, DpiMode, Loudness, ModuleKind, Settings, SourceAccessMode, ThemeName,
-    WaveformHistory,
+    Channel2, Loudness, ModuleKind, Settings, SourceAccessMode, ThemeName, WaveformHistory,
 };
 use audio_capture::{Source, SourceCategory, State};
 use egui::{
@@ -14,6 +13,38 @@ use egui::{
     pos2, vec2,
 };
 use render_engine::{Palette, Scale, WaveformColorMode};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub(super) enum Tab {
+    #[default]
+    Modules,
+    Audio,
+    Appearance,
+}
+const TABS: [(Tab, &str); 3] = [
+    (Tab::Modules, "Modules"),
+    (Tab::Audio, "Audio"),
+    (Tab::Appearance, "Appearance"),
+];
+
+fn choices<T: Copy>(
+    ui: &mut Ui,
+    items: &[T],
+    min: f32,
+    max: usize,
+    mut draw: impl FnMut(&mut Ui, T, f32),
+) {
+    ui.spacing_mut().item_spacing = vec2(6., 5.);
+    let width = ui.available_width() + 6.;
+    let cols = ((width / (min + 6.)) as usize).clamp(1, max);
+    for row in items.chunks(cols) {
+        ui.horizontal(|ui| {
+            for &item in row {
+                draw(ui, item, (width / cols as f32 - 6.).max(1.));
+            }
+        });
+    }
+}
 
 fn section_title(ui: &mut Ui, title: &str, pal: ThemePalette) {
     ui.label(
@@ -56,7 +87,8 @@ fn footer_btn(ui: &mut Ui, label: &str, active: bool, pal: ThemePalette) -> egui
         };
         let fg = if active { pal.accent_text } else { pal.text };
         ui.painter().rect_filled(rect, CornerRadius::same(2), bg);
-        ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, font, fg);
+        ui.painter()
+            .text(rect.center(), Align2::CENTER_CENTER, label, font, fg);
     }
     resp
 }
@@ -78,10 +110,36 @@ impl Controls {
             Stroke::new(1.0, pal.border),
         );
 
+        if drawer_rect.width() < 100. || drawer_rect.height() < 86. {
+            return;
+        }
+        let drawer_rect = Rect::from_min_size(
+            drawer_rect.min,
+            vec2(drawer_rect.width().min(1230.), drawer_rect.height()),
+        );
+        let nav = Rect::from_min_size(
+            drawer_rect.min + vec2(12., 6.),
+            vec2(drawer_rect.width() - 24., 28.),
+        );
+        let mut tabs = ui.new_child(egui::UiBuilder::new().max_rect(nav));
+        tabs.set_clip_rect(nav);
+        tabs.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.;
+            for (tab, name) in TABS {
+                if footer_btn(ui, name, self.drawer_tab == tab, pal).clicked() {
+                    self.drawer_tab = tab;
+                    self.show_help = false;
+                    self.show_licenses = false;
+                }
+            }
+        });
         let footer_h = 34.0;
         let content_rect = Rect::from_min_max(
-            drawer_rect.min + vec2(8.0, 6.0),
-            pos2(drawer_rect.right() - 8.0, drawer_rect.bottom() - footer_h - 4.0),
+            drawer_rect.min + vec2(12.0, 40.0),
+            pos2(
+                drawer_rect.right() - 8.0,
+                drawer_rect.bottom() - footer_h - 4.0,
+            ),
         );
         let footer_rect = Rect::from_min_max(
             pos2(drawer_rect.left() + 8.0, drawer_rect.bottom() - footer_h),
@@ -92,7 +150,7 @@ impl Controls {
         let mut content_ui = ui.new_child(egui::UiBuilder::new().max_rect(content_rect));
         content_ui.set_clip_rect(content_rect);
         ScrollArea::vertical()
-            .id_salt("drawer_vscroll")
+            .id_salt(("drawer_vscroll", self.drawer_tab))
             .auto_shrink([false, false])
             .show(&mut content_ui, |ui| {
                 // Optional inline Help / Licenses / Diagnostics view
@@ -100,27 +158,50 @@ impl Controls {
                     self.show_help_card(ui, pal);
                     ui.add_space(6.0);
                 }
-                if self.show_licenses {
-                    self.show_licenses_card(ui, pal);
-                    ui.add_space(6.0);
-                }
+
                 if s.diagnostics {
                     self.show_diagnostics_card(ui, data, pal);
                     ui.add_space(6.0);
                 }
 
-                // ROW 1: Active module-specific settings cards side-by-side (Screenshot 1 top)
-                let active_modules = s.modules.active();
-                if !active_modules.is_empty() {
-                    ScrollArea::horizontal()
-                        .id_salt("drawer_modules_hscroll")
-                        .show(ui, |ui| {
+                ui.set_width((ui.available_width() - 12.).max(1.));
+                ui.spacing_mut().item_spacing = vec2(12., 10.);
+                match self.drawer_tab {
+                    Tab::Modules => {
+                        let wave = s.modules.is_enabled(ModuleKind::Waveform)
+                            || s.modules.is_enabled(ModuleKind::WaveTerrain);
+                        let mut meters = s.modules.active();
+                        meters.retain(|k| {
+                            !matches!(k, ModuleKind::Waveform | ModuleKind::WaveTerrain)
+                        });
+                        let inline = ui.available_width() >= 1140.
+                            && meters.as_slice() == [ModuleKind::Loudness];
+                        if wave && ui.available_width() >= 890. {
                             ui.horizontal_top(|ui| {
-                                ui.spacing_mut().item_spacing.x = 8.0;
-                                for kind in active_modules {
+                                ui.allocate_ui(vec2(240., 0.), |ui| self.modules_card(ui, s, pal));
+                                if inline {
+                                    ui.allocate_ui(vec2(ui.available_width() - 244., 0.), |ui| {
+                                        self.waveform_card(ui, s, pal)
+                                    });
+                                    self.loudness_card(ui, s, data, pal, action);
+                                    meters.clear();
+                                } else {
+                                    self.waveform_card(ui, s, pal);
+                                }
+                            });
+                        } else {
+                            self.modules_card(ui, s, pal);
+                            if wave {
+                                self.waveform_card(ui, s, pal);
+                            }
+                        }
+                        let cols = (((ui.available_width() + 12.) / 285.) as usize).clamp(1, 4);
+                        for row in meters.chunks(cols) {
+                            ui.columns(cols, |columns| {
+                                for (ui, &kind) in columns.iter_mut().zip(row) {
                                     match kind {
-                                        ModuleKind::Waveform => {
-                                            self.waveform_card(ui, s, pal);
+                                        ModuleKind::Waveform | ModuleKind::WaveTerrain => {
+                                            unreachable!()
                                         }
                                         ModuleKind::Loudness => {
                                             self.loudness_card(ui, s, data, pal, action);
@@ -135,7 +216,7 @@ impl Controls {
                                             self.scope_card(ui, s, pal);
                                         }
                                         ModuleKind::Stereometer => {
-                                            self.stereo_card(ui, data, pal);
+                                            self.stereo_card(ui, s, data, pal);
                                         }
                                         ModuleKind::Vu => {
                                             self.vu_card(ui, s, data, pal);
@@ -143,26 +224,24 @@ impl Controls {
                                     }
                                 }
                             });
-                        });
-                    ui.add_space(8.0);
-                }
-
-                // ROW 2: Enable/Disable Modules | Theme | Color Map | Audio Source | Display & DPI
-                ScrollArea::horizontal()
-                    .id_salt("drawer_global_hscroll")
-                    .show(ui, |ui| {
-                        ui.horizontal_top(|ui| {
-                            ui.spacing_mut().item_spacing.x = 8.0;
-                            self.modules_card(ui, s, pal);
+                        }
+                    }
+                    Tab::Audio => self.audio_source_card(ui, s, data, pal, action),
+                    Tab::Appearance => {
+                        if ui.available_width() >= 880. {
+                            ui.columns(2, |cols| {
+                                self.theme_card(&mut cols[0], s, pal);
+                                self.colormap_card(&mut cols[1], s, pal);
+                            });
+                        } else {
                             self.theme_card(ui, s, pal);
                             self.colormap_card(ui, s, pal);
-                            self.audio_source_card(ui, s, data, pal, action);
-                            self.display_dpi_card(ui, s, data, pal, action);
-                        });
-                    });
+                        }
+                        self.monitor_card(ui, data, pal, action);
+                    }
+                }
             });
 
-        // ROW 3: Bottom Footer Bar (Screenshot 1 bottom)
         let mut footer_ui = ui.new_child(egui::UiBuilder::new().max_rect(footer_rect));
         footer_ui.set_clip_rect(footer_rect);
         footer_ui.horizontal_centered(|ui| {
@@ -185,25 +264,26 @@ impl Controls {
             )
             .on_hover_text(&data.status.detail);
 
-            if data.status.sample_rate > 0 {
+            if footer_rect.width() > 480. && data.status.sample_rate > 0 {
                 muted_label(
                     ui,
                     &format!("{}Hz {}ch", data.status.sample_rate, data.status.channels),
                     pal,
                 );
             }
-            if !data.notice.is_empty() {
-                ui.label(
-                    RichText::new(data.notice)
-                        .font(FontId::monospace(10.5))
-                        .color(pal.warn),
-                );
+            let notice = if !data.notice.is_empty() {
+                data.notice
             } else if matches!(data.status.state, State::Error | State::Recovering) {
-                ui.label(
-                    RichText::new(&data.status.detail)
-                        .font(FontId::monospace(10.5))
-                        .color(pal.warn),
-                );
+                &data.status.detail
+            } else {
+                ""
+            };
+            if !notice.is_empty() && footer_rect.width() > 860. {
+                ui.add_sized(
+                    [footer_rect.width() - 820., 22.],
+                    egui::Label::new(RichText::new(notice).color(pal.warn)).truncate(),
+                )
+                .on_hover_text(notice);
             }
 
             if footer_rect.width() > 680.0 {
@@ -222,12 +302,17 @@ impl Controls {
                 }
             }
 
-            // Right-aligned buttons matching Screenshot 1 (compact labels on 800x600)
+            ui.add_space(6.);
             let tight = footer_rect.width() < 780.0;
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                if footer_btn(ui, if tight { "Close" } else { "Close Settings" }, false, pal)
-                    .clicked()
+                if footer_btn(
+                    ui,
+                    if tight { "Close" } else { "Close Settings" },
+                    false,
+                    pal,
+                )
+                .clicked()
                 {
                     self.settings_open = false;
                     s.diagnostics = false;
@@ -242,7 +327,11 @@ impl Controls {
                 }
                 if footer_btn(
                     ui,
-                    if tight { "Licenses" } else { "Open Source Licenses" },
+                    if tight {
+                        "Licenses"
+                    } else {
+                        "Open Source Licenses"
+                    },
                     self.show_licenses,
                     pal,
                 )
@@ -259,29 +348,51 @@ impl Controls {
 
     fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
         ui.vertical(|ui| {
-            section_title(ui, "Waveform", pal);
+            section_title(
+                ui,
+                match (
+                    s.modules.is_enabled(ModuleKind::Waveform),
+                    s.modules.is_enabled(ModuleKind::WaveTerrain),
+                ) {
+                    (true, true) => "Waveform · Wave Terrain",
+                    (_, true) => "Wave Terrain",
+                    _ => "Waveform",
+                },
+                pal,
+            );
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_width(540.0);
+                ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
-                ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6., 5.);
+                let wide = ui.available_width() >= 610.;
+                let layout = if wide {
+                    egui::Layout::left_to_right(egui::Align::Min)
+                } else {
+                    egui::Layout::top_down(egui::Align::Min)
+                };
+                ui.with_layout(layout, |ui| {
                     // Left column: Channel 1, Channel 2, Color Mode, History, Speed
                     ui.vertical(|ui| {
+                        if wide {
+                            ui.set_width(355.);
+                        }
                         ui.spacing_mut().item_spacing = vec2(4.0, 5.0);
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Channel 1:", pal);
                             for (ch, lbl) in [
                                 (Channel::Left, "Left"),
                                 (Channel::Right, "Right"),
                                 (Channel::Mid, "Mid"),
                                 (Channel::Side, "Side"),
+                                (Channel::Pan, "Pan"),
                             ] {
                                 if pill(ui, s.analysis.channel == ch, lbl, pal).clicked() {
                                     s.analysis.channel = ch;
                                 }
                             }
                         });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Channel 2:", pal);
                             for (ch2, lbl) in [
                                 (Channel2::Off, "Off"),
@@ -289,13 +400,14 @@ impl Controls {
                                 (Channel2::Right, "Right"),
                                 (Channel2::Mid, "Mid"),
                                 (Channel2::Side, "Side"),
+                                (Channel2::Pan, "Pan"),
                             ] {
                                 if pill(ui, s.waveform.channel_2 == ch2, lbl, pal).clicked() {
                                     s.waveform.channel_2 = ch2;
                                 }
                             }
                         });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Color Mode:", pal);
                             for (mode, lbl) in [
                                 (WaveformColorMode::Static, "Static"),
@@ -307,7 +419,7 @@ impl Controls {
                                 }
                             }
                         });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "History:", pal);
                             for (hist, lbl) in [
                                 (WaveformHistory::Off, "Off"),
@@ -324,7 +436,7 @@ impl Controls {
                                 }
                             }
                         });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             let (link_r, link_resp) =
                                 ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
                             let link_bg = if s.waveform.sync_speed {
@@ -353,20 +465,20 @@ impl Controls {
                         });
                     });
 
-                    ui.add_space(18.0);
+                    ui.add_space(if wide { 18. } else { 4. });
 
                     // Right column inside Waveform card: Loop, Timecode Overlay, Gain
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing = vec2(6.0, 8.0);
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Loop:", pal);
                             toggle_switch(ui, &mut s.waveform.loop_mode, true, pal);
                         });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Timecode Overlay:", pal);
                             toggle_switch(ui, &mut s.waveform.timecode_overlay, true, pal);
                         });
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Gain:", pal);
                             ui.add(
                                 egui::Slider::new(&mut s.strip_gain_db, -24.0..=24.0)
@@ -374,11 +486,7 @@ impl Controls {
                                     .suffix(" dB"),
                             );
                         });
-                        muted_label(
-                            ui,
-                            &format!("Window: {} ms", s.effective_strip_ms()),
-                            pal,
-                        );
+                        muted_label(ui, &format!("Window: {} ms", s.effective_strip_ms()), pal);
                     });
                 });
             });
@@ -397,8 +505,9 @@ impl Controls {
             section_title(ui, "Loudness", pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_width(185.0);
+                ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
+                ui.spacing_mut().item_spacing = vec2(6., 5.);
                 ui.spacing_mut().item_spacing = vec2(4.0, 6.0);
                 egui::ComboBox::from_id_salt("loudness_mode_combo")
                     .width(168.0)
@@ -413,9 +522,8 @@ impl Controls {
                             ui.selectable_value(&mut s.loudness, mode, mode.label());
                         }
                     });
-                let fmt = |v: Option<f32>| {
-                    v.map_or_else(|| "  ---".to_owned(), |x| format!("{x:+.1}"))
-                };
+                let fmt =
+                    |v: Option<f32>| v.map_or_else(|| "  ---".to_owned(), |x| format!("{x:+.1}"));
                 if let Some(snap) = data.snapshot {
                     let l = snap.levels;
                     ui.label(
@@ -447,8 +555,9 @@ impl Controls {
             section_title(ui, "Spectrum", pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_width(215.0);
+                ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
+                ui.spacing_mut().item_spacing = vec2(6., 5.);
                 ui.horizontal(|ui| {
                     muted_label(ui, "Scale:", pal);
                     if pill(ui, s.view.scale == Scale::Log, "Log", pal).clicked() {
@@ -497,8 +606,9 @@ impl Controls {
             section_title(ui, "Spectrogram", pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_width(195.0);
+                ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
+                ui.spacing_mut().item_spacing = vec2(6., 5.);
                 ui.horizontal(|ui| {
                     muted_label(ui, "History:", pal);
                     ui.add(
@@ -525,27 +635,51 @@ impl Controls {
             section_title(ui, "Oscilloscope", pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_width(155.0);
+                ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
+                ui.spacing_mut().item_spacing = vec2(6., 5.);
                 muted_label(ui, "Zero-crossing trigger", pal);
                 muted_label(ui, &format!("Source: {:?}", s.analysis.channel), pal);
             });
         });
     }
 
-    fn stereo_card(&mut self, ui: &mut Ui, data: &Dashboard<'_>, pal: ThemePalette) {
+    fn stereo_card(
+        &mut self,
+        ui: &mut Ui,
+        s: &mut Settings,
+        data: &Dashboard<'_>,
+        pal: ThemePalette,
+    ) {
         ui.vertical(|ui| {
             section_title(ui, "Stereometer", pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_width(155.0);
+                ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
+                ui.spacing_mut().item_spacing = vec2(6., 5.);
                 let corr = data
                     .snapshot
                     .and_then(|f| f.levels.correlation)
                     .map_or_else(|| "---".to_owned(), |c| format!("{c:+.2}"));
                 muted_label(ui, &format!("Correlation: {corr}"), pal);
-                muted_label(ui, "L/R Lissajous phase", pal);
+                ui.horizontal_wrapped(|ui| {
+                    for style in render_engine::StereoStyle::ALL {
+                        if pill(ui, s.view.stereo_style == style, &format!("{style:?}"), pal)
+                            .clicked()
+                        {
+                            s.view.stereo_style = style;
+                        }
+                    }
+                });
+                ui.add(
+                    egui::Slider::new(&mut s.view.stereo_width, 0.5..=2.0)
+                        .text("Width")
+                        .suffix("×")
+                        .fixed_decimals(2),
+                )
+                .on_hover_text("Display only. 1× shows the original stereo width.");
+                muted_label(ui, "Side ↔  ·  Mid ↕", pal);
             });
         });
     }
@@ -555,8 +689,9 @@ impl Controls {
             section_title(ui, "VU", pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_width(175.0);
+                ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
+                ui.spacing_mut().item_spacing = vec2(6., 5.);
                 muted_label(ui, "0 VU Ref (dBFS):", pal);
                 ui.add(
                     egui::Slider::new(&mut s.analysis.vu_reference_db, -24.0..=-6.0)
@@ -574,91 +709,51 @@ impl Controls {
     fn modules_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
         ui.vertical(|ui| {
             section_title(ui, "Enable/Disable Modules", pal);
-            ui.add_space(2.0);
+            ui.add_space(2.);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_height(106.0);
-                let rows: [(ModuleKind, Option<ModuleKind>); 4] = [
-                    (ModuleKind::Oscilloscope, Some(ModuleKind::Stereometer)),
-                    (ModuleKind::Spectrogram, Some(ModuleKind::Vu)),
-                    (ModuleKind::Waveform, Some(ModuleKind::Spectrum)),
-                    (ModuleKind::Loudness, None),
-                ];
-                ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
-                for (left, right) in rows {
-                    ui.horizontal(|ui| {
-                        if grid_pill(ui, s.modules.is_enabled(left), left.label(), 92.0, pal)
-                            .clicked()
-                        {
-                            s.modules.toggle(left);
-                        }
-                        if let Some(r) = right {
-                            if grid_pill(ui, s.modules.is_enabled(r), r.label(), 86.0, pal)
-                                .clicked()
-                            {
-                                s.modules.toggle(r);
-                            }
-                        }
-                    });
-                }
+                ui.set_min_height(136.);
+                choices(ui, &ModuleKind::ALL, 102., 4, |ui, k, w| {
+                    if grid_pill(ui, s.modules.is_enabled(k), k.label(), w, pal).clicked() {
+                        s.modules.toggle(k);
+                    }
+                });
             });
         });
     }
-
     fn theme_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
         ui.vertical(|ui| {
             section_title(ui, "Theme", pal);
-            ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_height(106.0);
-                ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
-                // 4 rows x 5 columns matching Screenshot 1
-                let cols = 5;
-                let rows = 4;
-                for row in 0..rows {
-                    ui.horizontal(|ui| {
-                        for col in 0..cols {
-                            let idx = col * rows + row;
-                            if let Some(&theme) = ThemeName::ALL.get(idx) {
-                                let w = if col == 4 { 114.0 } else if col == 3 { 98.0 } else { 80.0 };
-                                if grid_pill(ui, s.theme == theme, theme.label(), w, pal).clicked()
-                                {
-                                    s.theme = theme;
-                                }
-                            }
-                        }
-                    });
-                }
+                choices(ui, &ThemeName::ALL, 128., 5, |ui, k, w| {
+                    if grid_pill(ui, s.theme == k, k.label(), w, pal).clicked() {
+                        s.theme = k;
+                    }
+                });
             });
         });
     }
-
     fn colormap_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
         ui.vertical(|ui| {
             section_title(ui, "Color Map", pal);
-            ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_height(106.0);
-                ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
-                let cols = 4;
-                let rows = 4;
-                for row in 0..rows {
-                    ui.horizontal(|ui| {
-                        for col in 0..cols {
-                            let idx = col * rows + row;
-                            if let Some(&cm) = Palette::ALL_COLOR_MAPS.get(idx) {
-                                let w = if col == 0 { 156.0 } else { 76.0 };
-                                if grid_pill(ui, s.view.palette == cm, cm.label(), w, pal).clicked()
-                                {
-                                    s.view.palette = cm;
-                                }
-                            }
-                        }
-                    });
-                }
+                choices(ui, &Palette::ALL_COLOR_MAPS, 166., 4, |ui, k, w| {
+                    if grid_pill(
+                        ui,
+                        s.view.palette == k && s.view.color_mode == WaveformColorMode::ColorMap,
+                        k.label(),
+                        w,
+                        pal,
+                    )
+                    .on_hover_text("Apply to Waveform, Wave Terrain and Spectrogram")
+                    .clicked()
+                    {
+                        s.view.color_mode = WaveformColorMode::ColorMap;
+                        s.view.palette = k;
+                    }
+                });
             });
         });
     }
-
     fn audio_source_card(
         &mut self,
         ui: &mut Ui,
@@ -671,12 +766,12 @@ impl Controls {
             section_title(ui, "Audio Source", pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_width(252.0);
-                ui.set_min_height(106.0);
+                ui.set_width(ui.available_width());
+                ui.set_min_height(136.0);
                 ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
 
                 // Source access scope filter (allows isolating OS Output, Input Only, App/DAW, or All)
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     for mode in [
                         SourceAccessMode::All,
                         SourceAccessMode::SystemOutputOnly,
@@ -699,6 +794,10 @@ impl Controls {
                             Source::Loopback(None) => "Default Output (All OS Audio)".to_owned(),
                             Source::Input(None) => "Default Input".to_owned(),
                             Source::Process { name, pid } => format!("App · {name} (PID {pid})"),
+                            #[cfg(target_os = "linux")]
+                            Source::ApplicationStream { name, index } => {
+                                format!("App · {name} (stream {index})")
+                            }
                             Source::DawBridge { port } => format!("DAW Bridge (127.0.0.1:{port})"),
                             Source::Demo => "Demo · Stereo".to_owned(),
                             Source::Silence => "Demo · Silence".to_owned(),
@@ -708,7 +807,7 @@ impl Controls {
                     );
                 ui.horizontal(|ui| {
                     egui::ComboBox::from_id_salt("mini_audio_source")
-                        .width(200.0)
+                        .width((ui.available_width() - 84.).clamp(60., 520.))
                         .selected_text(&current_name)
                         .truncate()
                         .show_ui(ui, |ui| {
@@ -760,7 +859,7 @@ impl Controls {
                                 ui.close();
                             }
                         });
-                    if pill(ui, false, "Ref", pal)
+                    if pill(ui, false, "Refresh", pal)
                         .on_hover_text("Refresh OS audio devices & active app/DAW sessions")
                         .clicked()
                     {
@@ -834,78 +933,30 @@ impl Controls {
         });
     }
 
-    fn display_dpi_card(
-        &mut self,
+    fn monitor_card(
+        &self,
         ui: &mut Ui,
-        s: &mut Settings,
         data: &Dashboard<'_>,
         pal: ThemePalette,
         action: &mut Option<Action>,
     ) {
         ui.vertical(|ui| {
-            section_title(ui, "Display & DPI", pal);
-            ui.add_space(2.0);
+            section_title(ui, "Monitor", pal);
+            ui.add_space(2.);
             card_frame(pal).show(ui, |ui| {
-                ui.set_min_width(250.0);
-                ui.set_min_height(106.0);
-                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
-
-                ui.label(
-                    RichText::new(data.display.summary())
-                        .font(FontId::monospace(10.0))
-                        .color(pal.muted),
-                );
-
-                // DPI Mode pills: Auto | OS Native | TV / Large | Custom
-                ui.horizontal(|ui| {
-                    for mode in DpiMode::ALL {
-                        if pill(ui, s.dpi_mode == mode, mode.label(), pal).clicked() {
-                            s.dpi_mode = mode;
-                            if mode == DpiMode::Custom {
-                                s.ui_scale = data.display.effective_scale.clamp(0.5, 4.0);
-                            }
-                        }
-                    }
-                });
-
-                // Quick DPI Scale presets (75%..400% covering 800x600 up to 4K/8K TVs)
-                for row in [
-                    [0.75_f32, 1.0, 1.25, 1.5],
-                    [2.0_f32, 2.5, 3.0, 4.0],
-                ] {
-                    ui.horizontal(|ui| {
-                        for scale in row {
-                            let active = s.dpi_mode == DpiMode::Custom
-                                && (s.ui_scale - scale).abs() < 0.03;
-                            if pill(ui, active, &format!("{:.0}%", scale * 100.0), pal).clicked() {
-                                s.dpi_mode = DpiMode::Custom;
-                                s.ui_scale = scale;
-                            }
-                        }
-                    });
+                ui.set_width(ui.available_width());
+                ui.set_min_height(136.);
+                if pill(ui, false, "Auto-Fit Monitor", pal).clicked() {
+                    *action = Some(Action::Reposition(crate::RepositionTarget::FitMonitor));
                 }
-
-                ui.horizontal(|ui| {
-                    if pill(ui, false, "Auto-Fit Monitor", pal)
-                        .on_hover_text("Snap full-width bar to current monitor")
-                        .clicked()
-                    {
-                        *action = Some(crate::Action::Reposition(
-                            crate::RepositionTarget::FitMonitor,
-                        ));
-                    }
-                    muted_label(ui, "Ctrl +/-/0", pal);
-                });
-
                 if data.monitors.len() > 1 {
                     ui.horizontal_wrapped(|ui| {
-                        muted_label(ui, "Monitor:", pal);
                         for (idx, mon) in data.monitors.iter().enumerate() {
                             if pill(ui, mon.is_current, &format!("#{}", idx + 1), pal)
                                 .on_hover_text(&mon.label)
                                 .clicked()
                             {
-                                *action = Some(crate::Action::MoveToMonitor(idx));
+                                *action = Some(Action::MoveToMonitor(idx));
                             }
                         }
                     });
@@ -921,7 +972,7 @@ impl Controls {
                 RichText::new(
                     "Space: Start/Stop capture  ·  F: Pause/Resume  ·  R: Reset meters\n\
                      S: Toggle Settings  ·  P: Always on top  ·  D: Diagnostics  ·  M: Classic Studio\n\
-                     Ctrl +/-/0: DPI Zoom In / Out / Auto  ·  Drag grip to move · Drag edges to resize",
+                     Drag grip to move · Drag edges to resize",
                 )
                 .font(FontId::monospace(11.0))
                 .color(pal.text),
@@ -929,18 +980,47 @@ impl Controls {
         });
     }
 
-    fn show_licenses_card(&self, ui: &mut Ui, pal: ThemePalette) {
-        card_frame(pal).show(ui, |ui| {
-            section_title(ui, "Open Source Licenses", pal);
-            ui.label(
-                RichText::new(
-                    "MiniMeters Open Source · Built with Rust, wgpu, winit, egui, wasapi, cpal, realfft, ebur128.\n\
-                     Embedded fonts: Hack (MIT) & Ubuntu (Ubuntu Font License).",
-                )
-                .font(FontId::monospace(11.0))
-                .color(pal.text),
-            );
-        });
+    pub(crate) fn show_about(&mut self, ctx: &egui::Context, pal: ThemePalette) {
+        if !self.show_licenses {return;}
+        let response=egui::Modal::new(egui::Id::new("about_application"))
+            .frame(card_frame(pal))
+            .show(ctx,|ui|{
+                ui.set_width((ctx.content_rect().width()-64.).clamp(120.,520.));
+                let mut close=false;
+                ui.horizontal(|ui|{
+                    ui.heading("About");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
+                        close=ui.button("×").on_hover_text("Close About").clicked();
+                    });
+                });
+                ui.label(RichText::new("MiniMeters Craft").strong().color(pal.accent));
+                ui.monospace(concat!("Version ",env!("CARGO_PKG_VERSION")));
+                ui.label("SpectraWaves");
+                ui.separator();
+                ScrollArea::vertical().id_salt("about_license_scroll")
+                    .max_height((ctx.content_rect().height()-210.).clamp(30.,340.))
+                    .show(ui,|ui|{
+                        ui.label(RichText::new("Apache License 2.0").strong());
+                        ui.label("This project is licensed under the Apache License, Version 2.0.");
+                        ui.hyperlink_to("View project license on GitHub",
+                            "https://github.com/SpectraWaves/minimeters-craft?tab=Apache-2.0-1-ov-file");
+                        ui.hyperlink_to("Source code · SpectraWaves/minimeters-craft",
+                            "https://github.com/SpectraWaves/minimeters-craft");
+                        ui.add_space(8.);
+                        egui::CollapsingHeader::new("Full license text").show(ui,|ui|{
+                            ui.add(egui::Label::new(include_str!("../../../assets/licenses/project-APACHE-2.0.txt")).wrap().selectable(true));
+                        });
+                        ui.separator();
+                        ui.label(RichText::new("Third-party software").strong());
+                        ui.label("Built with Rust, wgpu, winit, egui, wasapi, cpal, realfft and ebur128.");
+                        ui.label("Embedded fonts · Hack (MIT) and Ubuntu (Ubuntu Font License).");
+                        ui.label("Third-party components retain their respective licenses. Bundled notices are included in the distribution.");
+                    });
+                ui.add_space(6.);
+                close|=ui.button("Close").clicked();
+                close
+            });
+        if response.inner || response.should_close() {self.show_licenses=false;}
     }
 
     fn show_diagnostics_card(&self, ui: &mut Ui, data: &Dashboard<'_>, pal: ThemePalette) {
@@ -988,5 +1068,78 @@ fn device_matches_access(source: &Source, mode: SourceAccessMode) -> bool {
             source.category(),
             SourceCategory::Application | SourceCategory::DawBridge
         ),
+    }
+}
+
+#[test]
+fn settings_tabs_are_left_aligned_without_dpi() {
+    let ctx = egui::Context::default();
+    crate::apply_theme(&ctx);
+    let mut s = Settings::default();
+    let mut controls = Controls::default();
+    let data = Dashboard {
+        status: &Default::default(),
+        active: false,
+        frozen: false,
+        devices: &[],
+        presets: &[],
+        snapshot: None,
+        history_seconds: 4.,
+        audio: Default::default(),
+        dsp: Default::default(),
+        fps: 60.,
+        diagnostics: "",
+        notice: "",
+        display: Default::default(),
+        monitors: &[],
+    };
+    for all in [false, true] {
+        if all {
+            for k in ModuleKind::ALL {
+                s.modules.set_enabled(k, true);
+            }
+        }
+
+        for (tab, _) in TABS {
+            controls.drawer_tab = tab;
+            for width in [360., 800., 1280., 1920., 3000.] {
+                let rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 600.));
+                let output = ctx.run_ui(
+                    egui::RawInput {
+                        screen_rect: Some(rect),
+                        ..Default::default()
+                    },
+                    |ui| {
+                        let pal = crate::palette(s.theme);
+                        controls.show_drawer(ui, rect, &mut s, &data, pal, &mut None);
+                    },
+                );
+                let labels: Vec<_> = output
+                    .shapes
+                    .iter()
+                    .filter_map(|shape| {
+                        if let egui::Shape::Text(t) = &shape.shape {
+                            Some((t.galley.text().to_owned(), t.pos.x))
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                output.drop_without_applying_deltas();
+                assert!(!labels.iter().any(|(name, _)| name.contains("DPI")));
+                assert!(labels.iter().any(|(name, x)| name == "Modules" && *x < 32.));
+                for (target, title) in [
+                    (Tab::Modules, "Enable/Disable Modules"),
+                    (Tab::Audio, "Audio Source"),
+                    (Tab::Appearance, "Theme"),
+                ] {
+                    assert_eq!(
+                        labels.iter().any(|(name, _)| name == title),
+                        target == tab,
+                        "{tab:?} {width} {title}"
+                    );
+                }
+            }
+        }
     }
 }

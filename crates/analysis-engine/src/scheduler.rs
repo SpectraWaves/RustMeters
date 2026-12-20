@@ -191,6 +191,10 @@ impl Analyzer {
         }
         out.waveform_frames = stream.history.waveform_frames;
         stream.history.waveform.write(&mut out.waveform);
+        out.secondary.clear();
+        if let Some((_, env)) = &stream.history.secondary {
+            env.write(&mut out.secondary);
+        }
         out.levels = Levels {
             peak_db: dbfs(statistics.peak()),
             rms_db: dbfs(statistics.rms()),

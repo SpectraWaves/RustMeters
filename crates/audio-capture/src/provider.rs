@@ -49,6 +49,10 @@ impl SourceRegistry {
         let mut reg = Self::empty();
         #[cfg(windows)]
         reg.register(Arc::new(WasapiLoopbackProvider));
+        #[cfg(target_os = "linux")]
+        reg.register(Arc::new(crate::linux::Monitor));
+        #[cfg(target_os = "linux")]
+        reg.register(Arc::new(crate::linux::Applications));
         reg.register(Arc::new(CpalInputProvider));
         #[cfg(windows)]
         reg.register(Arc::new(WasapiProcessProvider));

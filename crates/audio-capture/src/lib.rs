@@ -7,6 +7,8 @@ mod conversion;
 mod cpal_input;
 mod daw_bridge;
 mod device;
+#[cfg(target_os = "linux")]
+mod linux;
 mod metrics;
 mod provider;
 mod routing;

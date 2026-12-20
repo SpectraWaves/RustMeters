@@ -1,7 +1,7 @@
 use crate::{
     Action, Controls, Dashboard, RepositionTarget,
     chrome::{
-        paint_dropdown_arrow, paint_gear_icon, paint_grip, paint_hamburger_icon, paint_logo,
+        paint_dropdown_arrow, paint_gear_icon, paint_grip, paint_hamburger_icon,
         paint_minimize, paint_pause_icon, paint_pin_icon, paint_preset_icon, paint_record_dot,
         paint_reposition_icon, toolbar_icon_btn, toolbar_text_btn,
     },
@@ -93,44 +93,31 @@ impl Controls {
         pal: ThemePalette,
         action: &mut Option<Action>,
     ) {
-        let hover = ui
-            .ctx()
-            .pointer_hover_pos()
-            .is_some_and(|p| strip.contains(p));
         let expanded = self.expanded(s);
-        let popup_open = Popup::is_any_open(ui.ctx());
-        let show_full = s.toolbar_pinned
-            || hover
-            || expanded
-            || popup_open
-            || !data.active
-            || data.frozen
-            || data.status.state == State::Error;
-
+        let id = ui.make_persistent_id("mini_toolbar");
+        let bounds = ui.ctx().memory(|m| m.area_rect(id))
+            .map_or(vec2(580., 36.), |r| r.size());
+        let zone = Rect::from_min_size(strip.min, bounds + vec2(6., 5.)).intersect(strip);
+        let (now, hover, pressing) = ui.input(|i| (
+            i.time,
+            i.pointer.hover_pos().is_some_and(|p| zone.contains(p)),
+            i.pointer.any_down(),
+        ));
+        let interacting = hover || Popup::is_any_open(ui.ctx())
+            || (pressing && self.toolbar_until.is_some());
+        if interacting {
+            self.toolbar_until = Some(now + 0.28);
+        } else if !s.toolbar_pinned {
+            let remaining = self.toolbar_until.unwrap_or(now) - now;
+            if remaining <= 0. {
+                self.toolbar_until = None;
+                return;
+            }
+            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(remaining));
+        }
         let max_popup_h = (ui.ctx().content_rect().height() - 36.0).max(68.0);
 
-        if !show_full {
-            // Subtle unobtrusive corner hamburger button when toolbar is auto-hidden
-            egui::Area::new(ui.make_persistent_id("mini_toolbar_collapsed"))
-                .order(Order::Foreground)
-                .fixed_pos(strip.min + vec2(4.0, 4.0))
-                .movable(false)
-                .show(ui.ctx(), |ui| {
-                    let btn = toolbar_icon_btn(
-                        ui,
-                        vec2(22.0, 22.0),
-                        false,
-                        pal,
-                        paint_hamburger_icon,
-                    );
-                    if btn.on_hover_text("Show toolbar").clicked() {
-                        s.toolbar_pinned = true;
-                    }
-                });
-            return;
-        }
-
-        egui::Area::new(ui.make_persistent_id("mini_toolbar"))
+        egui::Area::new(id)
             .order(Order::Foreground)
             .fixed_pos(strip.min)
             .movable(false)
@@ -148,27 +135,20 @@ impl Controls {
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
                         ui.horizontal(|ui| {
-                            // 1. Logo + Version (also acts as drag area)
-                            let (logo_rect, logo_resp) =
-                                ui.allocate_exact_size(vec2(20.0, 22.0), Sense::drag());
-                            paint_logo(ui.painter(), logo_rect, pal.text);
-                            if logo_resp.drag_started_by(egui::PointerButton::Primary) {
+                            // The version label doubles as a window drag handle.
+                            let version = concat!("v", env!("CARGO_PKG_VERSION"));
+                            let font = FontId::monospace(11.0);
+                            let galley = ui.painter().layout_no_wrap(
+                                version.to_owned(), font, pal.text.gamma_multiply(0.85),
+                            );
+                            let (rect, response) = ui.allocate_exact_size(
+                                vec2(galley.size().x + 4.0, 22.0), Sense::drag(),
+                            );
+                            ui.painter().galley(
+                                rect.center() - galley.size() * 0.5, galley, pal.text,
+                            );
+                            if response.drag_started_by(egui::PointerButton::Primary) {
                                 *action = Some(Action::Drag);
-                            }
-
-                            if strip.width() >= 540.0 {
-                                let (ver_rect, ver_resp) =
-                                    ui.allocate_exact_size(vec2(52.0, 22.0), Sense::drag());
-                                ui.painter().text(
-                                    ver_rect.left_center(),
-                                    Align2::LEFT_CENTER,
-                                    concat!("v", env!("CARGO_PKG_VERSION")),
-                                    FontId::monospace(11.0),
-                                    pal.text.gamma_multiply(0.85),
-                                );
-                                if ver_resp.drag_started_by(egui::PointerButton::Primary) {
-                                    *action = Some(Action::Drag);
-                                }
                             }
 
                             // 2. 8-dot drag grip
@@ -472,4 +452,58 @@ impl Controls {
                     });
             });
     }
+}
+
+#[test]
+fn toolbar_reveals_on_hover_then_fully_hides() {
+    let ctx = egui::Context::default();
+    crate::apply_theme(&ctx);
+    let mut s = Settings::default();
+    let mut controls = Controls::default();
+    let data = Dashboard {
+        status: &Default::default(),
+        active: false,
+        frozen: false,
+        devices: &[],
+        presets: &[],
+        snapshot: None,
+        history_seconds: 4.,
+        audio: Default::default(),
+        dsp: Default::default(),
+        fps: 60.,
+        diagnostics: "",
+        notice: "",
+        display: Default::default(),
+        monitors: &[],
+    };
+
+    let strip = Rect::from_min_size(egui::Pos2::ZERO, vec2(1200., 140.));
+    let mut frame = |time, event, pinned| {
+        s.toolbar_pinned = pinned;
+        let input = egui::RawInput {
+            screen_rect: Some(strip),
+            time: Some(time),
+            events: vec![event],
+            ..Default::default()
+        };
+        let output = ctx.run_ui(input, |ui| {
+            let pal = crate::palette(s.theme);
+            controls.show_toolbar(ui, strip, &mut s, &data, pal, &mut None);
+        });
+        let visible = output.shapes.iter().any(|shape| {
+            matches!(&shape.shape, egui::Shape::Text(t) if t.galley.text() == "Quit")
+        });
+        output.drop_without_applying_deltas();
+        visible
+    };
+    let hover = || egui::Event::PointerMoved(pos2(110., 16.));
+    let away = || egui::Event::PointerMoved(pos2(110., 110.));
+    assert!(!frame(0., away(), false));
+    frame(0.1, hover(), false);
+    assert!(frame(0.2, hover(), false));
+    assert!(frame(0.3, away(), false));
+    assert!(!frame(0.6, away(), false));
+    assert!(frame(0.7, hover(), false));
+    assert!(!frame(1.1, egui::Event::PointerGone, false));
+    assert!(frame(1.2, away(), true));
 }

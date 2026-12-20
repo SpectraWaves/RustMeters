@@ -42,7 +42,7 @@ fn grid(uv: vec2f, plot: u32) -> vec3f {
         horizontal = max(grid_line(uv.y*rows, size.y/rows),1.45*grid_line(uv.y*rows-0.5,size.y/rows));
     }
     if strip_mode {
-        return theme_meter_bg() + vec3f(0.08, 0.095, 0.12) * max(vertical, horizontal) * 0.7;
+        return theme_meter_bg() + theme_accent() * 0.13 * max(vertical, horizontal) * 0.7;
     }
     return base + vec3f(0.015,0.024,0.035)*uv.y + vec3f(0.085,0.115,0.145)*max(vertical,horizontal);
 }

@@ -2,9 +2,11 @@ mod chrome;
 mod drawer;
 mod layout;
 mod preset_panel;
+mod piano;
 mod settings;
 mod source_picker;
 mod strip;
+mod terrain;
 mod theme;
 mod toolbar;
 
@@ -82,6 +84,10 @@ pub enum Action {
 }
 
 pub struct Controls {
+    divider: strip::Divider,
+    toolbar_until: Option<f64>,
+    drawer_tab: drawer::Tab,
+    terrain: terrain::Terrain,
     pub source: Source,
     pub settings_open: bool,
     preset: String,
@@ -94,11 +100,11 @@ pub struct Controls {
 impl Default for Controls {
     fn default() -> Self {
         Self {
-            source: if cfg!(windows) {
-                Source::Loopback(None)
-            } else {
-                Source::Input(None)
-            },
+            divider: Default::default(),
+            toolbar_until: None,
+            drawer_tab: Default::default(),
+            terrain: Default::default(),
+            source: Source::default_os_audio(),
             settings_open: false,
             preset: String::new(),
             peak_hold_db: [-60.0; 2],
@@ -186,6 +192,10 @@ impl Controls {
                     self.settings_open = false;
                     s.diagnostics = false;
                 }
+                if self.show_licenses {
+                    if key(Key::Escape) { self.show_licenses=false; }
+                    return;
+                }
                 if key(Key::Escape) {
                     self.settings_open = false;
                     s.diagnostics = false;
@@ -197,6 +207,7 @@ impl Controls {
 
         if s.floating {
             let plots = self.strip(ui, s, data, &mut action);
+            self.show_about(ui.ctx(), palette(s.theme));
             return Output { plots, action };
         }
 
@@ -366,6 +377,7 @@ impl Controls {
                 ui.monospace(data.diagnostics);
                 ui.label(&data.status.detail);
             });
+        self.show_about(ui.ctx(), palette(s.theme));
         Output { plots, action }
     }
 }

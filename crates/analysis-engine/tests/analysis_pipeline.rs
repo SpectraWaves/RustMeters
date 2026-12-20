@@ -291,3 +291,32 @@ fn ten_ms_pulse_reaches_waveform_and_levels_before_long_fft_and_between_hops() {
     assert_eq!(worker.metrics().hops, 1);
     assert_eq!(worker.metrics().errors, 0);
 }
+
+#[test]
+fn simultaneous_mid_side_and_pan() {
+    for (l, r, mid, side, pan) in [
+        (0.5, 0.5, 0.5, 0., 0.),
+        (0.5, -0.5, 0., 0.5, 0.),
+        (-1., 0., -0.5, -0.5, -1.),
+        (0., 1., 0.5, -0.5, 1.),
+    ] {
+        let mut dsp = Analyzer::new(AnalysisConfig {
+            channel: Channel::Mid,
+            secondary: Some(Channel::Side),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(Channel::Pan.mix(l, r), pan);
+        let mut seen = false;
+        for i in 0..4096 {
+            if let Some(s) = dsp.push(frame(i, l, r)).unwrap() {
+                assert!(!s.waveform.is_empty());
+                assert_eq!(s.secondary.len(), s.waveform.len());
+                assert!(s.waveform.iter().all(|v| *v == [mid, mid]));
+                assert!(s.secondary.iter().all(|v| *v == [side, side]));
+                seen = true;
+            }
+        }
+        assert!(seen);
+    }
+}

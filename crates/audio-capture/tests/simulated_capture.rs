@@ -22,11 +22,33 @@ fn wait_until(mut check: impl FnMut() -> bool) {
 }
 
 #[test]
+#[cfg(target_os = "linux")]
+#[ignore = "Run via scripts/test-linux-monitor.sh with the private test sink"]
+fn synthetic_application_stream() {
+    let runtime = std::env::var("PULSE_RUNTIME_PATH").unwrap();
+    assert_eq!(std::env::var("PULSE_SERVER").unwrap(), format!("unix:{runtime}/meter"));
+    let devices = Capture::enumerate_with_policy(SourceAccessPolicy::AppAndDawOnly).unwrap();
+    let source = devices.into_iter().find(|d| matches!(d.source, Source::ApplicationStream { .. })).unwrap();
+    let (mut capture, mut rx) = Capture::new().unwrap();
+    capture.start(source.source);
+    wait_until(|| {
+        while let Ok(frame) = rx.pop() {
+            if frame.left.abs() > 0.001 {
+                assert_eq!(frame.sample_rate, 48000);
+                return true;
+            }
+        }
+        false
+    });
+    capture.shutdown();
+}
+
+#[test]
 fn one_shot_discovery_completes_without_opening_an_endpoint() {
     let devices = Capture::enumerate().unwrap();
     assert!(devices.iter().any(|d| d.source == Source::Demo));
     assert!(devices.iter().any(|d| d.source == Source::Input(None)));
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     assert!(devices.iter().any(|d| d.source == Source::Loopback(None)));
 }
 

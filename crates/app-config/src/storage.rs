@@ -106,7 +106,13 @@ fn read(path: &Path) -> Result<Settings, Error> {
 }
 
 fn parse(text: &str) -> Result<Settings, Error> {
-    let settings: Settings = toml::from_str(text)?;
+    let mut settings: Settings = toml::from_str(text)?;
+    // Older versions wrote toolbar_pinned=true even without user interaction.
+    if settings.toolbar_pinned && text.contains("toolbar_pinned")
+        && toml::from_str::<toml::Table>(text)?.contains_key("toolbar_pinned")
+    {
+        settings.toolbar_pinned = false;
+    }
     settings.validate().map_err(Error::Invalid)?;
     Ok(settings)
 }
@@ -161,4 +167,13 @@ mod tests {
         assert_eq!(store.presets().unwrap(), ["Mix A"]);
         assert_eq!(store.load_preset("Mix A").unwrap(), Settings::default());
     }
+}
+
+#[test]
+fn old_toolbar_default_migrates_and_explicit_pin_persists() {
+    assert!(!parse("toolbar_pinned = true").unwrap().toolbar_pinned);
+    let mut settings = Settings::default();
+    assert!(!settings.toolbar_pinned);
+    settings.toolbar_pinned = true;
+    assert!(parse(&toml::to_string(&settings).unwrap()).unwrap().toolbar_pinned);
 }
