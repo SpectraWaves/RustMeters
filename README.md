@@ -1,4 +1,4 @@
-# Rust Audio Meter
+# Minimeters Craft - Rust Audio Meter
 
 Native real-time audio metering application for Windows, written in Rust. It captures system output (WASAPI loopback) or a device input (CPAL), analyzes audio on the CPU, and renders meters on the GPU with wgpu.
 
