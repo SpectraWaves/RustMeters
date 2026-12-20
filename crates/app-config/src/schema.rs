@@ -1,0 +1,560 @@
+use crate::display::DpiMode;
+use analysis_engine::AnalysisConfig;
+use render_engine::{Palette, View, WaveformColorMode};
+use serde::{Deserialize, Serialize};
+
+/// No device ID, capture state or samples are persisted.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Settings {
+    pub version: u32,
+    pub analysis: AnalysisConfig,
+    pub view: View,
+    pub layout: Layout,
+    pub fps: u32,
+    pub always_on_top: bool,
+    pub diagnostics: bool,
+    pub width: u32,
+    pub height: u32,
+    pub floating: bool,
+    pub strip_width: u32,
+    pub strip_height: u32,
+    pub strip_ms: u32,
+    pub strip_gain_db: f32,
+    pub strip_pin: bool,
+    pub toolbar_pinned: bool,
+    pub loudness: Loudness,
+    pub theme: ThemeName,
+    pub modules: ModulesConfig,
+    pub waveform: WaveformOptions,
+    pub routing: ChannelRoutingConfig,
+    pub access_mode: SourceAccessMode,
+    pub dpi_mode: DpiMode,
+    pub ui_scale: f32,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Loudness {
+    #[default]
+    Momentary,
+    ShortTerm,
+    Integrated,
+    TruePeak,
+}
+
+impl Loudness {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Momentary => "Momentary (400ms)",
+            Self::ShortTerm => "Short-Term (3s)",
+            Self::Integrated => "Integrated",
+            Self::TruePeak => "True Peak (dBTP)",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Momentary => Self::ShortTerm,
+            Self::ShortTerm => Self::Integrated,
+            Self::Integrated => Self::TruePeak,
+            Self::TruePeak => Self::Momentary,
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Layout {
+    #[default]
+    Studio,
+    Stack,
+    Spectrum,
+    History,
+    Waveform,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ModuleKind {
+    Oscilloscope,
+    Stereometer,
+    Spectrogram,
+    Vu,
+    Waveform,
+    Spectrum,
+    Loudness,
+}
+
+impl ModuleKind {
+    pub const ALL: [Self; 7] = [
+        Self::Oscilloscope,
+        Self::Stereometer,
+        Self::Spectrogram,
+        Self::Vu,
+        Self::Waveform,
+        Self::Spectrum,
+        Self::Loudness,
+    ];
+
+    pub fn index(self) -> usize {
+        match self {
+            Self::Oscilloscope => 0,
+            Self::Stereometer => 1,
+            Self::Spectrogram => 2,
+            Self::Vu => 3,
+            Self::Waveform => 4,
+            Self::Spectrum => 5,
+            Self::Loudness => 6,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Oscilloscope => "Oscilloscope",
+            Self::Stereometer => "Stereometer",
+            Self::Spectrogram => "Spectrogram",
+            Self::Vu => "VU",
+            Self::Waveform => "Waveform",
+            Self::Spectrum => "Spectrum",
+            Self::Loudness => "Loudness",
+        }
+    }
+
+    pub fn default_weight(self) -> f32 {
+        match self {
+            Self::Waveform => 4.2,
+            Self::Spectrum => 2.6,
+            Self::Spectrogram => 2.6,
+            Self::Oscilloscope => 1.5,
+            Self::Stereometer => 1.2,
+            Self::Vu => 1.2,
+            Self::Loudness => 0.72,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ModulesConfig {
+    pub order: [ModuleKind; 7],
+    pub enabled: [bool; 7],
+    pub scale: [f32; 7],
+}
+
+impl Default for ModulesConfig {
+    fn default() -> Self {
+        let mut enabled = [false; 7];
+        enabled[ModuleKind::Waveform.index()] = true;
+        enabled[ModuleKind::Loudness.index()] = true;
+        Self {
+            order: [
+                ModuleKind::Waveform,
+                ModuleKind::Spectrum,
+                ModuleKind::Spectrogram,
+                ModuleKind::Oscilloscope,
+                ModuleKind::Stereometer,
+                ModuleKind::Vu,
+                ModuleKind::Loudness,
+            ],
+            enabled,
+            scale: [1.0; 7],
+        }
+    }
+}
+
+impl ModulesConfig {
+    pub fn is_enabled(&self, kind: ModuleKind) -> bool {
+        self.enabled[kind.index()]
+    }
+
+    pub fn set_enabled(&mut self, kind: ModuleKind, on: bool) {
+        self.enabled[kind.index()] = on;
+    }
+
+    pub fn toggle(&mut self, kind: ModuleKind) {
+        let idx = kind.index();
+        self.enabled[idx] = !self.enabled[idx];
+    }
+
+    pub fn active(&self) -> Vec<ModuleKind> {
+        self.order
+            .iter()
+            .copied()
+            .filter(|m| self.is_enabled(*m))
+            .collect()
+    }
+
+    pub fn weight(&self, kind: ModuleKind) -> f32 {
+        kind.default_weight() * self.scale[kind.index()].clamp(0.5, 2.5)
+    }
+
+    pub fn cycle_scale(&mut self, kind: ModuleKind) {
+        let s = &mut self.scale[kind.index()];
+        *s = if *s < 0.9 {
+            1.0
+        } else if *s < 1.35 {
+            1.5
+        } else if *s < 1.85 {
+            2.0
+        } else {
+            0.7
+        };
+    }
+
+    pub fn move_left(&mut self, kind: ModuleKind) {
+        let Some(pos) = self.order.iter().position(|&m| m == kind) else {
+            return;
+        };
+        if let Some(prev) = self.order[..pos].iter().rposition(|m| self.is_enabled(*m)) {
+            self.order.swap(prev, pos);
+        }
+    }
+
+    pub fn move_right(&mut self, kind: ModuleKind) {
+        let Some(pos) = self.order.iter().position(|&m| m == kind) else {
+            return;
+        };
+        if let Some(rel) = self.order[pos + 1..]
+            .iter()
+            .position(|m| self.is_enabled(*m))
+        {
+            self.order.swap(pos, pos + 1 + rel);
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if self
+            .scale
+            .iter()
+            .any(|s| !s.is_finite() || !(0.5..=2.5).contains(s))
+        {
+            return Err("invalid module width scale");
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ThemeName {
+    Ak,
+    CloudNone,
+    CoolEdit,
+    Corporate,
+    #[default]
+    Direct,
+    Dsg,
+    Foam,
+    GrowCold,
+    Gunk,
+    LightShard,
+    Lockshawty,
+    LowContrast,
+    MidnightKids,
+    Ocular,
+    RedSky,
+    Redza,
+    ShadesOfPurple,
+    Solar,
+    SoundForge,
+    Untwinxer,
+}
+
+impl ThemeName {
+    pub const ALL: [Self; 20] = [
+        Self::Ak,
+        Self::CloudNone,
+        Self::CoolEdit,
+        Self::Corporate,
+        Self::Direct,
+        Self::Dsg,
+        Self::Foam,
+        Self::GrowCold,
+        Self::Gunk,
+        Self::LightShard,
+        Self::Lockshawty,
+        Self::LowContrast,
+        Self::MidnightKids,
+        Self::Ocular,
+        Self::RedSky,
+        Self::Redza,
+        Self::ShadesOfPurple,
+        Self::Solar,
+        Self::SoundForge,
+        Self::Untwinxer,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Ak => "AK",
+            Self::CloudNone => "CloudNone",
+            Self::CoolEdit => "Cool Edit",
+            Self::Corporate => "Corperate",
+            Self::Direct => "Direct",
+            Self::Dsg => "dsg",
+            Self::Foam => "Foam",
+            Self::GrowCold => "Grow Cold",
+            Self::Gunk => "Gunk",
+            Self::LightShard => "Light Shard",
+            Self::Lockshawty => "Lockshawty",
+            Self::LowContrast => "Low Contrast",
+            Self::MidnightKids => "Midnight Kids",
+            Self::Ocular => "Ocular",
+            Self::RedSky => "Red Sky",
+            Self::Redza => "Redza",
+            Self::ShadesOfPurple => "Shades of Purple",
+            Self::Solar => "Solar",
+            Self::SoundForge => "Sound Forge",
+            Self::Untwinxer => "Untwinxer",
+        }
+    }
+
+    /// Returns `(accent_rgb, meter_bg_rgb)` in 0..1 sRGB for GPU shaders.
+    pub fn meter_colors(self) -> ([f32; 3], [f32; 3]) {
+        let (acc, bg) = match self {
+            Self::Direct => (0xa8bbd9, 0x000000),
+            Self::Ak => (0xf25f5c, 0x050507),
+            Self::CloudNone => (0x7cc6fe, 0x04070e),
+            Self::CoolEdit => (0x3df58b, 0x020c06),
+            Self::Corporate => (0x8fa6c2, 0x0a0d12),
+            Self::Dsg => (0xd9f99d, 0x050705),
+            Self::Foam => (0x7ae5d3, 0x050c0c),
+            Self::GrowCold => (0x8ab4f8, 0x03070f),
+            Self::Gunk => (0xb5d94b, 0x070a04),
+            Self::LightShard => (0x38bdf8, 0x0c1118),
+            Self::Lockshawty => (0xf472b6, 0x09040a),
+            Self::LowContrast => (0x9ca3af, 0x0d0f12),
+            Self::MidnightKids => (0xc084fc, 0x06040f),
+            Self::Ocular => (0x34d399, 0x040908),
+            Self::RedSky => (0xfb7185, 0x0b0507),
+            Self::Redza => (0xef4444, 0x080304),
+            Self::ShadesOfPurple => (0xb362ff, 0x0d081d),
+            Self::Solar => (0xfbbf24, 0x0b0803),
+            Self::SoundForge => (0x60a5fa, 0x04070d),
+            Self::Untwinxer => (0xe879f9, 0x07040c),
+        };
+        let to_rgb = |hex: u32| {
+            [
+                ((hex >> 16) & 255) as f32 / 255.0,
+                ((hex >> 8) & 255) as f32 / 255.0,
+                (hex & 255) as f32 / 255.0,
+            ]
+        };
+        (to_rgb(acc), to_rgb(bg))
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WaveformHistory {
+    #[default]
+    Off,
+    Fast,
+    Slow,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Channel2 {
+    #[default]
+    Off,
+    Left,
+    Right,
+    Mid,
+    Side,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WaveformOptions {
+    pub channel_2: Channel2,
+    pub history: WaveformHistory,
+    pub speed: f32,
+    pub sync_speed: bool,
+    pub loop_mode: bool,
+    pub timecode_overlay: bool,
+}
+
+impl Default for WaveformOptions {
+    fn default() -> Self {
+        Self {
+            channel_2: Channel2::Off,
+            history: WaveformHistory::Off,
+            speed: 1.0,
+            sync_speed: false,
+            loop_mode: false,
+            timecode_overlay: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ChannelRoutingConfig {
+    pub left: u8,
+    pub right: u8,
+    pub mono: bool,
+}
+
+impl Default for ChannelRoutingConfig {
+    fn default() -> Self {
+        Self {
+            left: 0,
+            right: 1,
+            mono: false,
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SourceAccessMode {
+    #[default]
+    All,
+    SystemOutputOnly,
+    InputOnly,
+    AppAndDawOnly,
+}
+
+impl SourceAccessMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::SystemOutputOnly => "OS Output",
+            Self::InputOnly => "Input Only",
+            Self::AppAndDawOnly => "App / DAW",
+        }
+    }
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            analysis: AnalysisConfig::default(),
+            view: View {
+                palette: Palette::Default,
+                color_mode: WaveformColorMode::MultiBand,
+                ..View::default()
+            },
+            layout: Layout::Studio,
+            fps: 60,
+            always_on_top: false,
+            diagnostics: false,
+            width: 1280,
+            height: 720,
+            floating: true,
+            // 0 = unset: resolved to the full monitor width on first run
+            // (see ResolvedDpi::fit_compact_bar). Once the user resizes the
+            // bar, its own width is stored here and preserved.
+            strip_width: 0,
+            strip_height: 136,
+            strip_ms: 4000,
+            strip_gain_db: 3.0,
+            strip_pin: true,
+            toolbar_pinned: true,
+            loudness: Loudness::Momentary,
+            theme: ThemeName::Direct,
+            modules: ModulesConfig::default(),
+            waveform: WaveformOptions::default(),
+            routing: ChannelRoutingConfig::default(),
+            access_mode: SourceAccessMode::All,
+            dpi_mode: DpiMode::Auto,
+            ui_scale: 1.0,
+        }
+    }
+}
+
+impl Settings {
+    pub fn effective_strip_ms(self) -> u32 {
+        let base = self.strip_ms as f32 / self.waveform.speed.clamp(0.1, 4.0);
+        (base.round() as u32).clamp(50, 10_000)
+    }
+
+    pub fn analysis_config(self) -> AnalysisConfig {
+        if self.floating {
+            AnalysisConfig {
+                extended: true,
+                waveform_ms: self.effective_strip_ms(),
+                ..self.analysis
+            }
+        } else {
+            self.analysis
+        }
+    }
+
+    pub fn display(self) -> View {
+        self.display_for_dpi(1.0)
+    }
+
+    pub fn display_for_dpi(self, dpi_scale: f32) -> View {
+        let (accent_rgb, meter_bg_rgb) = self.theme.meter_colors();
+        View {
+            ribbon: self.floating,
+            gain_db: if self.floating {
+                self.strip_gain_db
+            } else {
+                self.view.gain_db
+            },
+            accent_rgb,
+            meter_bg_rgb,
+            dpi_scale: dpi_scale.clamp(0.5, 6.0),
+            ..self.view
+        }
+    }
+
+    pub fn pinned(&mut self) -> &mut bool {
+        if self.floating {
+            &mut self.strip_pin
+        } else {
+            &mut self.always_on_top
+        }
+    }
+
+    pub fn is_pinned(self) -> bool {
+        if self.floating {
+            self.strip_pin
+        } else {
+            self.always_on_top
+        }
+    }
+
+    pub fn window_size(&self) -> (u32, u32) {
+        if self.floating {
+            (self.strip_width, self.strip_height)
+        } else {
+            (self.width, self.height)
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if self.version != 1 {
+            return Err("unsupported settings version");
+        }
+        if !(480..=16384).contains(&self.width) || !(360..=16384).contains(&self.height) {
+            return Err("invalid window dimensions");
+        }
+        if !matches!(self.fps, 30 | 60 | 120) {
+            return Err("invalid frame rate");
+        }
+        // strip_width may be 0 only as the unset/default sentinel; the
+        // display layer resolves it to a real width before the window opens.
+        if !(self.strip_width == 0 || (320..=16384).contains(&self.strip_width))
+            || !(48..=8192).contains(&self.strip_height)
+            || !(50..=10000).contains(&self.strip_ms)
+            || !(-48.0..=48.0).contains(&self.strip_gain_db)
+        {
+            return Err("invalid floating meter dimensions or range");
+        }
+        if !self.ui_scale.is_finite() || !(0.5..=4.0).contains(&self.ui_scale) {
+            return Err("UI scale must be between 0.5 and 4.0");
+        }
+        if !self.waveform.speed.is_finite() || !(0.1..=4.0).contains(&self.waveform.speed) {
+            return Err("invalid waveform speed");
+        }
+        if self.routing.left >= 32 || self.routing.right >= 32 {
+            return Err("invalid channel routing index");
+        }
+        self.modules.validate()?;
+        self.analysis.validate()?;
+        self.view.validate()?;
+        if self.view.multiband && !self.analysis.extended {
+            return Err("multiband waveform requires extended meters");
+        }
+        Ok(())
+    }
+}

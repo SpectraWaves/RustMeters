@@ -1,0 +1,26 @@
+name: Windows
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check pinned MSVC toolchain and dependency graph
+        shell: pwsh
+        run: |
+          rustc -Vv
+          cargo metadata --locked --format-version 1 > "$env:RUNNER_TEMP/graph.json"
+          cargo tree --locked -d
+          cargo tree --locked -e features > "$env:RUNNER_TEMP/features.txt"
+      - name: Check all workspace targets, scalar fallback and tests
+        shell: pwsh
+        run: ./scripts/test.ps1
+      - name: Build Windows application
+        shell: pwsh
+        run: ./scripts/build.ps1

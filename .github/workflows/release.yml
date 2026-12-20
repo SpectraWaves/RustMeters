@@ -1,0 +1,23 @@
+name: Windows package
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    uses: ./.github/workflows/dependency-audit.yml
+  package:
+    needs: audit
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./scripts/test.ps1
+      - shell: pwsh
+        run: ./scripts/build.ps1 -Package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RustAudioMeter-windows-x86_64
+          path: dist/*
+          if-no-files-found: error

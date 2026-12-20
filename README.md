@@ -1,0 +1,44 @@
+# Rust Audio Meter
+
+Native real-time audio metering application for Windows, written in Rust. It captures system output (WASAPI loopback) or a device input (CPAL), analyzes audio on the CPU, and renders meters on the GPU with wgpu.
+
+## Features
+
+- Spectrum (real-time FFT), spectrogram, and waveform
+- Vectorscope, oscilloscope, multiband, VU, and loudness (LUFS) meters
+- System output and device input sources, switchable at runtime
+- Presets and display settings, saved to config files
+- Diagnostics for frame rate, audio gaps, and device state
+
+## Requirements
+
+- Windows x86_64
+- Rust, using the toolchain pinned in `rust-toolchain.toml`
+
+## Build and run
+
+```powershell
+cargo build --locked --release -p desktop
+.\target\release\desktop.exe
+```
+
+Or use the scripts in `scripts/` (`build.ps1`, `test.ps1`, `benchmark.ps1`).
+
+## Project structure
+
+- `apps/desktop` — desktop executable
+- `crates/audio-core` — audio format and frame types
+- `crates/audio-capture` — WASAPI loopback and CPAL input
+- `crates/dsp-core` — FFT/STFT and DSP
+- `crates/analysis-engine` — analysis pipeline and meters
+- `crates/render-engine` — wgpu rendering and WGSL shaders
+- `crates/ui-framework` — egui interface
+- `crates/app-config` — configuration and presets
+- `crates/audio-ipc`, `crates/plugin-bridge` — optional, reserved for later milestones
+
+## Documentation
+
+- `docs/architecture/` — engine design
+- `docs/research/` — DSP, FFT, capture, and rendering research
+- `docs/dependencies/` — library catalog, compatibility, and license audit
+- `docs/benchmarks/` — benchmark plans and gates

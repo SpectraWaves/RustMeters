@@ -1,0 +1,7 @@
+version = 1
+fps = 60
+layout = "Studio"
+always_on_top = false
+diagnostics = false
+width = 1280
+height = 720

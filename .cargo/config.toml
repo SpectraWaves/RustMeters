@@ -1,0 +1,3 @@
+[alias]
+meter = "run --release -p desktop --"
+verify = "test --workspace --locked"

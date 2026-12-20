@@ -1,0 +1,23 @@
+[package]
+name = "dsp-core"
+edition.workspace = true
+publish.workspace = true
+version.workspace = true
+
+[features]
+default = ["simd", "filters"]
+simd = ["realfft/default"]
+filters = ["dep:biquad"]
+
+[dependencies]
+biquad = { workspace = true, optional = true }
+realfft.workspace = true
+serde.workspace = true
+
+[[bench]]
+name = "fft"
+harness = false
+
+[[bench]]
+name = "kernels"
+harness = false
