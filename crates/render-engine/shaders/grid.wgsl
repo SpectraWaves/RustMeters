@@ -29,9 +29,12 @@ fn grid(uv: vec2f, plot: u32) -> vec3f {
         horizontal = grid_line(amplitude/12.0,12.0*size.y/(p.db.y-p.db.x));
     } else if plot == 3u {
         let point = (uv-0.5)*size;
-        vertical = line(min(abs(point.x),abs(point.y)));
-        horizontal = line(abs(point.x)-abs(point.y))*0.5;
-        horizontal += line(abs(point.x)+abs(point.y)-min(size.x,size.y)*0.5);
+        let radius = max(1.0,min(size.x,size.y)*0.5-4.0*max(1.0,dpi_scale()));
+        let distance = abs(point.x)+abs(point.y);
+        let inside = 1.0-smoothstep(radius,radius+1.0,distance);
+        vertical = line(min(abs(point.x),abs(point.y)))*inside;
+        horizontal = line(abs(point.x)-abs(point.y))*0.35*inside;
+        horizontal += line((distance-radius)*0.70710678);
     } else if plot == 5u {
         let bottom = select(-60.0,-24.0,uv.x >= 6.0/7.0);
         let level = mix(bottom,6.0,uv.y);

@@ -306,6 +306,25 @@ impl Controls {
                                                     ui.close();
                                                 }
                                             });
+                                            ui.separator();
+                                            ui.label("Auto split with maximized apps");
+                                            if cfg!(windows) || (cfg!(target_os="linux") && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()) {
+                                                for (bottom, label) in [(false,"Reserve top"),(true,"Reserve bottom")] {
+                                                    if ui.selectable_label(s.reserve_screen && s.dock_bottom==bottom,label).clicked(){
+                                                        s.dock_configured=true;
+                                                        s.reserve_screen=true;
+                                                        s.dock_bottom=bottom;
+                                                        ui.close();
+                                                    }
+                                                }
+                                                if ui.selectable_label(!s.reserve_screen,"Floating (no reserved space)").clicked(){
+                                                    s.dock_configured=true;
+                                                    s.reserve_screen=false;
+                                                    ui.close();
+                                                }
+                                            } else {
+                                                ui.label("Screen reservation requires Windows or Hyprland.");
+                                            }
                                             if data.monitors.len() > 1 {
                                                 ui.separator();
                                                 ui.label(
