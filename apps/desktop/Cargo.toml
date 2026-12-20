@@ -6,6 +6,7 @@ publish.workspace = true
 default-run = "desktop"
 
 [dependencies]
+window-dock = { path = "../../crates/window-dock" }
 app-config.workspace = true
 ui-framework.workspace = true
 analysis-engine.workspace = true

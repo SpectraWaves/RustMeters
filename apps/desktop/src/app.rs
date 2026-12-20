@@ -22,6 +22,7 @@ pub struct FrameOutcome {
 }
 
 pub struct Session {
+    dock: window_dock::Dock,
     pub settings: Settings,
     pub display: ResolvedDpi,
     pub diagnostics: Diagnostics,
@@ -174,6 +175,16 @@ impl Session {
         if options.smoke {
             settings.view.multiband = true;
         }
+        if !settings.dock_configured && options.seconds.is_none() {
+            settings.reserve_screen = cfg!(windows) || (cfg!(target_os="linux")
+                && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some());
+            settings.dock_bottom = false;
+        }
+        if let Some(bottom) = options.reserve_bottom {
+            settings.floating = true;
+            settings.reserve_screen = true;
+            settings.dock_bottom = bottom;
+        }
         settings.validate()?;
         let presets = store
             .as_ref()
@@ -191,6 +202,7 @@ impl Session {
         worker.set_visible(false);
         let was_floating = settings.floating;
         Ok(Self {
+            dock: Default::default(),
             settings,
             display: ResolvedDpi::default(),
             diagnostics: Diagnostics::default(),
@@ -701,6 +713,9 @@ impl Session {
                 };
             }
             Action::Drag => {
+                self.settings.dock_configured = true;
+                self.settings.reserve_screen = false;
+                self.dock.release();
                 self.dragging = true;
                 self.drag_moved = false;
                 self.drag_started_at = Some(Instant::now());
@@ -710,10 +725,14 @@ impl Session {
                 let _ = window.drag_resize_window(to_resize_direction(edge));
             }
             Action::Minimize => {
+                self.dock.release();
                 window.set_minimized(true);
             }
             Action::Quit => return Ok(true),
             Action::Reposition(target) => {
+                self.settings.dock_configured = true;
+                self.settings.reserve_screen = false;
+                self.dock.release();
                 self.reposition(window, gpu.max_texture_dim, target);
             }
             Action::MoveToMonitor(idx) => {
@@ -908,6 +927,14 @@ impl Session {
             delay = Duration::ZERO;
         }
         self.sync_window_geometry(window, gpu.max_texture_dim);
+        let reserve = self.settings.reserve_screen && self.settings.floating
+            && !window.is_minimized().unwrap_or(false);
+        let height = (self.settings.strip_height as f32 * self.display.effective_scale).round() as u32;
+        if let Err(e) = self.dock.sync(window, reserve, self.settings.dock_bottom, height) {
+            self.settings.reserve_screen = false;
+            self.message(e);
+        }
+        if reserve { delay = delay.min(Duration::from_millis(500)); }
         self.fps_live =
             status.state != State::Error && (self.active || status.state != State::Stopped);
         if let Some(t) = self.notice_until {
@@ -917,6 +944,7 @@ impl Session {
     }
 
     pub fn shutdown(&mut self) {
+        self.dock.release();
         self.capture.shutdown();
         self.worker.shutdown();
     }

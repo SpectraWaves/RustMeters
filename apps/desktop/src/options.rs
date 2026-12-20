@@ -6,7 +6,7 @@ pub const USAGE: &str = "MiniMeters Open Source
     desktop [--output | --input | --daw-bridge | --demo | --silence | --no-audio]
             [--access all|output|input|daw] [--floating | --studio]
             [--dpi auto|native|tv|<scale|percent%>]
-            [--extended] [--fft N] [--hop H] [--fps 30|60|120]
+            [--reserve-top | --reserve-bottom] [--extended] [--fft N] [--hop H] [--fps 30|60|120]
             [--history SECONDS] [--seconds N] [--warmup N] [--smoke]
     desktop --list-devices
     desktop --help
@@ -29,6 +29,7 @@ pub struct Options {
     pub smoke: bool,
     pub extended: bool,
     pub floating: Option<bool>,
+    pub reserve_bottom: Option<bool>,
     pub fft: Option<usize>,
     pub hop: Option<usize>,
     pub fps: Option<u32>,
@@ -49,6 +50,8 @@ impl Options {
                     .ok_or_else(|| format!("Invalid or missing number for {key}"))
             };
             match key.as_str() {
+                "--reserve-top" => options.reserve_bottom = Some(false),
+                "--reserve-bottom" => options.reserve_bottom = Some(true),
                 "--demo" => options.source = Some(Source::Demo),
                 "--silence" => options.source = Some(Source::Silence),
                 "--output" | "--loopback" => options.source = Some(Source::default_os_audio()),
