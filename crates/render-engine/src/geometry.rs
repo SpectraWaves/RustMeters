@@ -344,7 +344,14 @@ impl Geometry {
 
 // Fit the whole trace uniformly; preserve phase and leave room for the halo.
 fn stereo_fit(samples: &[[f32; 2]], view: &View, diamond: bool) -> f32 {
-    let extent = samples.iter().fold(1.0_f32, |peak, &[l, r]| {
+    // Restore the original +3 dB strip magnification independently of Waveform.
+    let magnification = if view.ribbon {
+        10_f32.powf(3.0 / 20.0)
+    } else {
+        0.88
+    };
+    let limit = if view.ribbon { 0.96 } else { 0.88 };
+    let extent = samples.iter().fold(limit / magnification, |peak, &[l, r]| {
         let x = (r - l).abs() * view.stereo_width;
         let y = (l + r).abs();
         peak.max(if diamond {
@@ -353,12 +360,25 @@ fn stereo_fit(samples: &[[f32; 2]], view: &View, diamond: bool) -> f32 {
             x.max(y) * 0.5
         })
     });
-    0.88 / extent
+    limit / extent
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn floating_stereo_magnifies_quiet_traces_and_fits_peaks() {
+        let view = View {
+            ribbon: true,
+            ..Default::default()
+        };
+        for diamond in [false, true] {
+            let fit = stereo_fit(&[[0.4, 0.4]], &view, diamond);
+            assert!((fit - 1.41254).abs() < 0.001);
+            assert_eq!(stereo_fit(&[[1., 1.]], &view, diamond), 0.96);
+        }
+    }
 
     #[test]
     fn stereo_headroom_fits_high_gain_and_width_without_changing_phase() {
