@@ -3,6 +3,7 @@
 
 mod protocol;
 mod transport;
+pub mod discovery;
 
 pub use protocol::{MAX_FRAMES, VERSION};
 pub use transport::{StreamReader, StreamWriter};

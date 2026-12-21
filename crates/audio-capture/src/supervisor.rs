@@ -330,6 +330,7 @@ fn supervise(
             };
             let detail = match &selected {
                 Source::DawBridge { port } => format!("DAW Bridge listening on 127.0.0.1:{port}"),
+                Source::Vst3 { id, .. } => format!("VST3 · {id}"),
                 Source::Process { name, pid } => format!("App loopback: {name} (PID {pid})"),
                 _ => String::new(),
             };

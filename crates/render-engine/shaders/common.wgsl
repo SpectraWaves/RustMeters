@@ -105,7 +105,7 @@ fn vertex(@builtin(vertex_index) id: u32, @location(0) span_info: vec4f, @locati
         data = vec4f(endpoints,values.xy);
     } else if plot == 9u && span_info.w > 0.0 {
         // Oriented quads bound the anti-aliased line and its halo in physical pixels.
-        let factor = vec2f(span_info.z, 1.0) * (0.25 * p.db.w * max(1.0,min(size.x, size.y)-8.0*d));
+        let factor = vec2f(span_info.z, 1.0) * (0.25 * max(1.0,min(size.x, size.y)-8.0*d));
         let a = vec2f(values.y-values.x, values.x+values.y) * factor;
         let b = vec2f(values.w-values.z, values.z+values.w) * factor;
         let delta = b-a;
@@ -117,7 +117,7 @@ fn vertex(@builtin(vertex_index) id: u32, @location(0) span_info: vec4f, @locati
         uv = vec2f(0.5) + (a + axis*along + vec2f(-axis.y,axis.x)*across)*size.zw;
         data = vec4f(len, radius, d, 0.0);
     } else if plot == 9u {
-        let mid_side = vec2f((values.y - values.x)*span_info.z,values.x + values.y) * (0.25 * p.db.w);
+        let mid_side = vec2f((values.y - values.x)*span_info.z,values.x + values.y) * 0.25;
         uv = vec2f(0.5) + (mid_side * max(1.0,min(size.x,size.y)-8.0*d) + (local-0.5)*(4.0*d)) * size.zw;
     } else if plot == 10u {
         let ends = clamp(values.xy * (p.db.w * 0.5) + 0.5,vec2f(-1),vec2f(2));

@@ -68,6 +68,13 @@ fn lanes(r: Rect, s: &Settings) -> impl Iterator<Item = (Rect, Channel, Color32)
 }
 
 impl Terrain {
+    pub fn replay_if_needed<'a>(&mut self, frames: impl Iterator<Item=&'a Snapshot>, selected: Option<&Snapshot>) {
+        let Some(selected) = selected else { self.rows.clear(); return };
+        let h = selected.header;
+        if self.key == Some((h.epoch,h.generation,h.sample_rate,h.channel)) && self.last == h.latest_sample { return }
+        *self = Self::default();
+        for frame in frames { self.update(frame); }
+    }
     fn update(&mut self, f: &Snapshot) {
         let h = f.header;
         let key = (h.epoch, h.generation, h.sample_rate, h.channel);

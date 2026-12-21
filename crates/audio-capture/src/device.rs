@@ -62,6 +62,7 @@ pub enum Source {
     DawBridge {
         port: u16,
     },
+    Vst3 { port: u16, id: String, sample_rate: u32 },
     Demo,
     Silence,
 }
@@ -74,7 +75,7 @@ impl Source {
             Self::Process { .. } => SourceCategory::Application,
             #[cfg(target_os = "linux")]
             Self::ApplicationStream { .. } => SourceCategory::Application,
-            Self::DawBridge { .. } => SourceCategory::DawBridge,
+            Self::DawBridge { .. } | Self::Vst3 { .. } => SourceCategory::DawBridge,
             Self::Demo | Self::Silence => SourceCategory::Synthetic,
         }
     }

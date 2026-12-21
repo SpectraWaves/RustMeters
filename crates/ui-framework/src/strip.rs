@@ -622,6 +622,12 @@ impl Controls {
         }
 
         for &(kind, rect) in &module_rects {
+            let module_data = Dashboard {
+                snapshot: self.histories.frame(kind, data.snapshot),
+                frozen: data.frozen || self.histories.paused(kind),
+                ..*data
+            };
+            let data = &module_data;
             // The window drag must never compete with a divider.
             let mut body = rect;
             let margin = 7.0_f32.min(rect.width() * 0.5);
@@ -636,6 +642,9 @@ impl Controls {
             }
             match kind {
                 ModuleKind::WaveTerrain => {
+                    if self.histories.paused(kind) {
+                        self.terrain.replay_if_needed(self.histories.selected_frames(kind), data.snapshot);
+                    }
                     self.terrain.paint(ui, rect, data.snapshot, s);
                     if ui
                         .interact(body, ui.scope_id().with("terrain_drag"), Sense::drag())

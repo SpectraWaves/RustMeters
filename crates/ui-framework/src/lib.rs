@@ -1,4 +1,5 @@
 mod chrome;
+mod history;
 mod drawer;
 mod layout;
 mod piano;
@@ -84,6 +85,7 @@ pub enum Action {
 }
 
 pub struct Controls {
+    pub histories: history::Histories,
     divider: strip::Divider,
     toolbar_until: Option<f64>,
     drawer_tab: drawer::Tab,
@@ -100,6 +102,7 @@ pub struct Controls {
 impl Default for Controls {
     fn default() -> Self {
         Self {
+            histories: Default::default(),
             divider: Default::default(),
             toolbar_until: None,
             drawer_tab: Default::default(),
@@ -369,7 +372,11 @@ impl Controls {
             .resizable(true)
             .vscroll(true)
             .max_height((ui.ctx().content_rect().height() - 110.).max(140.))
-            .show(ui.ctx(), |ui| settings::show(ui, s));
+            .show(ui.ctx(), |ui| {
+                settings::show(ui, s);
+                ui.separator();
+                self.histories.panel(ui);
+            });
         egui::Window::new("Diagnostics")
             .open(&mut s.diagnostics)
             .default_pos(egui::pos2(24., 66.))

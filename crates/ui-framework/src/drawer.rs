@@ -20,11 +20,13 @@ pub(super) enum Tab {
     Modules,
     Audio,
     Appearance,
+    History,
 }
-const TABS: [(Tab, &str); 3] = [
+const TABS: [(Tab, &str); 4] = [
     (Tab::Modules, "Modules"),
     (Tab::Audio, "Audio"),
     (Tab::Appearance, "Appearance"),
+    (Tab::History, "History"),
 ];
 
 fn choices<T: Copy>(
@@ -179,21 +181,25 @@ impl Controls {
                         if wave && ui.available_width() >= 890. {
                             ui.horizontal_top(|ui| {
                                 ui.allocate_ui(vec2(240., 0.), |ui| self.modules_card(ui, s, pal));
-                                if inline {
-                                    ui.allocate_ui(vec2(ui.available_width() - 244., 0.), |ui| {
-                                        self.waveform_card(ui, s, pal)
+                                ui.vertical(|ui| {
+                                    ui.columns(2, |columns| {
+                                        if s.modules.is_enabled(ModuleKind::Waveform) {
+                                            self.waveform_card(&mut columns[0], s, pal, "Waveform");
+                                        }
+                                        if s.modules.is_enabled(ModuleKind::WaveTerrain) {
+                                            self.waveform_card(&mut columns[1], s, pal, "Wave Terrain");
+                                        }
                                     });
-                                    self.loudness_card(ui, s, data, pal, action);
-                                    meters.clear();
-                                } else {
-                                    self.waveform_card(ui, s, pal);
-                                }
+                                    if inline {
+                                        self.loudness_card(ui, s, data, pal, action);
+                                        meters.clear();
+                                    }
+                                });
                             });
                         } else {
                             self.modules_card(ui, s, pal);
-                            if wave {
-                                self.waveform_card(ui, s, pal);
-                            }
+                            if s.modules.is_enabled(ModuleKind::Waveform) { self.waveform_card(ui, s, pal, "Waveform"); }
+                            if s.modules.is_enabled(ModuleKind::WaveTerrain) { self.waveform_card(ui, s, pal, "Wave Terrain"); }
                         }
                         let cols = (((ui.available_width() + 12.) / 285.) as usize).clamp(1, 4);
                         for row in meters.chunks(cols) {
@@ -227,6 +233,7 @@ impl Controls {
                         }
                     }
                     Tab::Audio => self.audio_source_card(ui, s, data, pal, action),
+                    Tab::History => self.histories.panel(ui),
                     Tab::Appearance => {
                         if ui.available_width() >= 880. {
                             ui.columns(2, |cols| {
@@ -346,20 +353,9 @@ impl Controls {
         });
     }
 
-    fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
-        ui.vertical(|ui| {
-            section_title(
-                ui,
-                match (
-                    s.modules.is_enabled(ModuleKind::Waveform),
-                    s.modules.is_enabled(ModuleKind::WaveTerrain),
-                ) {
-                    (true, true) => "Waveform · Wave Terrain",
-                    (_, true) => "Wave Terrain",
-                    _ => "Waveform",
-                },
-                pal,
-            );
+    fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette, title: &'static str) {
+        ui.push_id(title, |ui| ui.vertical(|ui| {
+            section_title(ui, title, pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -490,7 +486,7 @@ impl Controls {
                     });
                 });
             });
-        });
+        }));
     }
 
     fn loudness_card(
@@ -799,6 +795,7 @@ impl Controls {
                                 format!("App · {name} (stream {index})")
                             }
                             Source::DawBridge { port } => format!("DAW Bridge (127.0.0.1:{port})"),
+                            Source::Vst3 { id, .. } => format!("VST3 · {id}"),
                             Source::Demo => "Demo · Stereo".to_owned(),
                             Source::Silence => "Demo · Silence".to_owned(),
                             _ => "Device unavailable".to_owned(),

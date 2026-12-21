@@ -28,7 +28,7 @@ pub struct Stats {
 
 #[derive(Clone, Copy, PartialEq)]
 struct GeometryKey {
-    header: Option<Header>,
+    headers: [Option<Header>; 6],
     layout: Layout,
     scale: Scale,
     stereo_style: StereoStyle,
@@ -69,6 +69,8 @@ impl Meters {
         self.params = None;
     }
 
+    pub fn clear_spectrogram(&mut self) { self.history.clear(); self.params = None; }
+
     /// Call once per ordered column, before prepare. No FFT is repeated.
     pub fn push_column(&mut self, device: &Device, queue: &Queue, view: &View, column: &Column) {
         if self.history.push(device, queue, view, column) {
@@ -83,21 +85,27 @@ impl Meters {
         queue: &Queue,
         view: &View,
         layout: &Layout,
-        mut snapshot: Option<&Snapshot>,
+        snapshot: Option<&Snapshot>,
     ) {
+        let snapshot = snapshot.filter(|s| self.history.last.is_none_or(|last|
+            (last.epoch,last.generation) <= (s.header.epoch,s.header.generation)));
+        self.prepare_modules(_device, queue, view, layout, [snapshot; 6]);
+    }
+
+    pub fn prepare_modules(&mut self, _device: &Device, queue: &Queue, view: &View, layout: &Layout, mut snapshots: [Option<&Snapshot>; 6]) {
         // Both queues are independent. A device or configuration switch can
         // arrive on either channel first. Never pair mismatched frequency axes.
-        if let (Some(s), Some(last)) = (snapshot, self.history.last) {
+        if let (Some(s), Some(last)) = (snapshots[1], self.history.last) {
             if (last.epoch, last.generation) > (s.header.epoch, s.header.generation) {
-                snapshot = None;
+                snapshots[1] = None;
             } else if !compatible(last, s.header) {
                 self.history.clear();
             }
         }
         self.view = *view;
-        let header = snapshot.map(|s| s.header);
+        let header = snapshots[0].or(snapshots[1]).map(|s| s.header);
         let key = GeometryKey {
-            header,
+            headers: snapshots.map(|s| s.map(|s| s.header)),
             layout: *layout,
             scale: view.scale,
             stereo_style: view.stereo_style,
@@ -106,7 +114,7 @@ impl Meters {
             ribbon: view.ribbon,
         };
         if self.previous != Some(key) {
-            let strips = self.geometry.build(layout, view, snapshot);
+            let strips = self.geometry.build_modules(layout, view, snapshots);
             if !strips.is_empty() {
                 let bytes = bytemuck::cast_slice(strips);
                 queue.write_buffer(&self.resources.strips, 0, bytes);

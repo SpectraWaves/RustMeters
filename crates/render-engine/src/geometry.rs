@@ -252,7 +252,12 @@ pub(crate) struct Geometry {
 }
 
 impl Geometry {
+    #[cfg(test)]
     pub fn build(&mut self, layout: &Layout, view: &View, snapshot: Option<&Snapshot>) -> &[Strip] {
+        self.build_modules(layout, view, [snapshot; 6])
+    }
+
+    pub fn build_modules(&mut self, layout: &Layout, view: &View, snapshots: [Option<&Snapshot>; 6]) -> &[Strip] {
         let out = &mut self.strips;
         out.clear();
         for (id, rect) in layout.rects().into_iter().enumerate() {
@@ -260,7 +265,7 @@ impl Geometry {
             if rect.visible() {
                 let style = if id == 3 { view.stereo_style as u32 } else { 0 };
                 out.push(Strip::new(id as u32, 0.0, 1.0, style, [0.0; 4]));
-                if let Some(s) = snapshot {
+                if let Some(s) = snapshots[id] {
                     let width = (rect.width.ceil() as usize).min(MAX_WIDTH);
                     match id {
                         0 => self.map.build(out, s, view, width),
@@ -274,6 +279,7 @@ impl Geometry {
                         3 if style != 0 => {
                             // Connect chronological pairs within this snapshot only.
                             let samples = &s.stereo[s.stereo.len().saturating_sub(MAX_POINTS)..];
+                            let fit = stereo_fit(samples, view, false);
                             let count = samples.len().saturating_sub(1);
                             for (i, pair) in samples.windows(2).enumerate() {
                                 let [[l, r], [next_l, next_r]] = [pair[0], pair[1]];
@@ -282,11 +288,12 @@ impl Geometry {
                                     (i + 1) as f32 / count as f32,
                                     view.stereo_width,
                                     style,
-                                    [l, r, next_l, next_r],
+                                    [l * fit, r * fit, next_l * fit, next_r * fit],
                                 ));
                             }
                         }
                         3 => {
+                            let fit = stereo_fit(&s.stereo, view, true);
                             for (i, p) in s.stereo.iter().take(MAX_POINTS).enumerate() {
                                 let age = i as f32 / s.stereo.len() as f32;
                                 out.push(Strip::new(
@@ -294,7 +301,7 @@ impl Geometry {
                                     0.0,
                                     view.stereo_width,
                                     0,
-                                    [p[0], p[1], age, 0.0],
+                                    [p[0] * fit, p[1] * fit, age, 0.0],
                                 ));
                             }
                         }
@@ -326,9 +333,34 @@ impl Geometry {
     }
 }
 
+// Fit the whole trace uniformly; preserve phase and leave room for the halo.
+fn stereo_fit(samples: &[[f32; 2]], view: &View, diamond: bool) -> f32 {
+    let extent = samples.iter().fold(1.0_f32, |peak, &[l,r]| {
+        let x = (r-l).abs() * view.stereo_width;
+        let y = (l+r).abs();
+        peak.max(if diamond { (x+y)*0.5 } else { x.max(y)*0.5 })
+    });
+    0.88 / extent
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stereo_headroom_fits_high_gain_and_width_without_changing_phase() {
+        let samples = [[1.,1.],[-1.,1.],[2.,-0.5],[-0.25,0.75]];
+        let view = View { gain_db: 12., stereo_width: 2., ..Default::default() };
+        for diamond in [false,true] {
+            let fit = stereo_fit(&samples,&view,diamond);
+            for [l,r] in samples {
+                let x = (r-l).abs()*view.stereo_width;
+                let y = (l+r).abs();
+                let extent = if diamond { x+y } else { x.max(y) };
+                assert!(extent*0.5*fit <= 0.881);
+            }
+        }
+    }
 
     #[test]
     fn log_map_preserves_peak_and_excludes_dc() {
