@@ -3,3 +3,7 @@
 /dist/
 *.pdb
 *.tmp
+# Built distro packages (see scripts/package-linux.sh; outputs go to dist/)
+*.pkg.tar.*
+*.deb
+*.rpm

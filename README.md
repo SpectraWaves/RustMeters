@@ -13,6 +13,7 @@ Native real-time audio metering application for Windows, written in Rust. It cap
 ## Requirements
 
 - Windows x86_64
+- Linux x86_64
 - Rust, using the toolchain pinned in `rust-toolchain.toml`
 
 ## Build and run
@@ -23,6 +24,38 @@ cargo build --locked --release -p desktop
 ```
 
 Or use the scripts in `scripts/` (`build.ps1`, `test.ps1`, `benchmark.ps1`).
+
+## Windows installer (Inno Setup)
+
+An Inno Setup script is provided at `packaging/windows/minimeters-craft.iss`.
+Build the Windows binary first, then compile the installer
+(requires [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+
+```powershell
+.\scripts\build.ps1            # builds target\release\desktop.exe
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\minimeters-craft.iss
+# or both steps at once (locates ISCC.exe automatically):
+.\scripts\build.ps1 -Installer
+```
+
+Output: `dist\MiniMetersCraft-0.1.0-setup.exe`. The installed executable
+is named `MiniMetersCraft.exe`. Without Inno Setup, `scripts\build.ps1 -Package`
+still produces the portable `.zip` archive via `packaging\windows\package.ps1`.
+
+## Linux packages
+
+Native packages can be built for all three major distro families
+(Arch `.pkg.tar.zst`, Debian/Ubuntu `.deb`, Fedora/RHEL `.rpm`) with one
+script, from an already compiled binary:
+
+```bash
+cargo build --release --locked -p desktop
+scripts/package-linux.sh --format all   # artifacts in dist/
+```
+
+From-source distro recipes are in `packaging/` (`arch/PKGBUILD`,
+`debian/debian/`, `rpm/minimeters-craft.spec`) — see
+`packaging/README.md` for per-distro build/install instructions.
 
 ## Project structure
 
