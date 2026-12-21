@@ -312,9 +312,14 @@ impl ApplicationHandler<Fault> for App {
             WindowEvent::MouseInput {
                 state: winit::event::ElementState::Released,
                 ..
-            }
-            | WindowEvent::Focused(false) => {
+            } => {
                 self.session.on_drag_finished(window, gpu, true);
+            }
+            WindowEvent::Focused(false) => {
+                self.session.on_drag_finished(window, gpu, true);
+                if self.session.settings.floating && self.session.settings.is_pinned() {
+                    window.set_window_level(winit::window::WindowLevel::AlwaysOnTop);
+                }
             }
             WindowEvent::Focused(true) => self.visibility(),
             WindowEvent::RedrawRequested => self.redraw(el),

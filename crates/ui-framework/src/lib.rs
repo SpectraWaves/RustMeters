@@ -1,9 +1,10 @@
 mod chrome;
 mod cymatics;
 mod drawer;
+mod history;
 mod layout;
-mod preset_panel;
 mod piano;
+mod preset_panel;
 mod settings;
 mod source_picker;
 mod strip;
@@ -14,8 +15,8 @@ mod toolbar;
 use app_config::{DpiMode, ResolvedDpi, Settings};
 use audio_capture::{Device, Source, State, Status};
 use egui::{Align2, FontId, Key, RichText, Ui, vec2};
-pub use theme::{apply_theme, palette};
 use theme::*;
+pub use theme::{apply_theme, palette};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonitorChoice {
@@ -85,6 +86,7 @@ pub enum Action {
 }
 
 pub struct Controls {
+    pub histories: history::Histories,
     divider: strip::Divider,
     toolbar_until: Option<f64>,
     drawer_tab: drawer::Tab,
@@ -107,6 +109,7 @@ impl Default for Controls {
             drawer_tab: Default::default(),
             terrain: Default::default(),
             cymatics: Default::default(),
+            histories: Default::default(),
             source: Source::default_os_audio(),
             settings_open: false,
             preset: String::new(),
@@ -196,7 +199,9 @@ impl Controls {
                     s.diagnostics = false;
                 }
                 if self.show_licenses {
-                    if key(Key::Escape) { self.show_licenses=false; }
+                    if key(Key::Escape) {
+                        self.show_licenses = false;
+                    }
                     return;
                 }
                 if key(Key::Escape) {
@@ -370,7 +375,11 @@ impl Controls {
             .resizable(true)
             .vscroll(true)
             .max_height((ui.ctx().content_rect().height() - 110.).max(140.))
-            .show(ui.ctx(), |ui| settings::show(ui, s));
+            .show(ui.ctx(), |ui| {
+                settings::show(ui, s);
+                ui.separator();
+                self.histories.panel(ui);
+            });
         egui::Window::new("Diagnostics")
             .open(&mut s.diagnostics)
             .default_pos(egui::pos2(24., 66.))

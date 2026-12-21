@@ -62,7 +62,11 @@ pub enum Source {
     DawBridge {
         port: u16,
     },
-    Vst3 { port: u16, id: String, sample_rate: u32 },
+    Vst3 {
+        port: u16,
+        id: String,
+        sample_rate: u32,
+    },
     Demo,
     Silence,
 }

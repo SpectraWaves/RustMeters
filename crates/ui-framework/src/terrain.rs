@@ -68,6 +68,38 @@ fn lanes(r: Rect, s: &Settings) -> impl Iterator<Item = (Rect, Channel, Color32)
 }
 
 impl Terrain {
+    fn slice_step(rate: u32, s: &Settings) -> u64 {
+        (u64::from(rate) * u64::from(s.effective_strip_ms()) / 160_000).max(1)
+    }
+
+    pub fn replay_if_needed<'a>(
+        &mut self,
+        frames: impl Iterator<Item = &'a Snapshot>,
+        selected: Option<&Snapshot>,
+        s: &Settings,
+    ) {
+        let Some(selected) = selected else {
+            self.rows.clear();
+            return;
+        };
+        let h = selected.header;
+        let channel = s.analysis.channel;
+        if !self.rows.is_empty()
+            && self.key == Some((h.epoch, h.generation, h.sample_rate, channel))
+            && self.last == h.latest_sample
+        {
+            return;
+        }
+        *self = Self::default();
+        for frame in frames {
+            self.update(
+                frame,
+                channel,
+                Self::slice_step(frame.header.sample_rate, s),
+            );
+        }
+    }
+
     fn update(&mut self, f: &Snapshot, channel: Channel, step: u64) {
         let h = f.header;
         let key = (h.epoch, h.generation, h.sample_rate, channel);
@@ -138,9 +170,7 @@ impl Terrain {
             return;
         };
         // Preserve the original 25 ms cadence at the default 4 s window.
-        let step = (u64::from(frame.header.sample_rate) * u64::from(s.effective_strip_ms())
-            / 160_000)
-            .max(1);
+        let step = Self::slice_step(frame.header.sample_rate, s);
         if self.tick > self.last || self.last - self.tick >= step {
             self.tick = self.last;
         }
@@ -310,12 +340,24 @@ fn terrain_tracks_audio_time_and_resets_on_discontinuity() {
     f.stereo = vec![[0.5, -0.5]; 1024];
     for i in 0..50 {
         f.header.latest_sample = i * 1200;
-        terrain.update(&f, f.header.channel, (f.header.sample_rate as u64 / 40).max(1));
-        terrain.update(&f, f.header.channel, (f.header.sample_rate as u64 / 40).max(1));
+        terrain.update(
+            &f,
+            f.header.channel,
+            (f.header.sample_rate as u64 / 40).max(1),
+        );
+        terrain.update(
+            &f,
+            f.header.channel,
+            (f.header.sample_rate as u64 / 40).max(1),
+        );
         assert_eq!(terrain.rows.len(), DEPTH.min(i as usize + 1));
     }
     f.header.generation += 1;
-    terrain.update(&f, f.header.channel, (f.header.sample_rate as u64 / 40).max(1));
+    terrain.update(
+        &f,
+        f.header.channel,
+        (f.header.sample_rate as u64 / 40).max(1),
+    );
     assert_eq!(terrain.rows.len(), 1);
     assert_eq!(terrain.rows[0][0], [0.5, -0.5]);
 }
@@ -326,15 +368,27 @@ fn terrain_interpolates_between_ticks_and_recolors_without_reset() {
     let mut f = Snapshot::default();
     f.header.sample_rate = 48000;
     f.stereo = vec![[0., 0.]; 1024];
-    terrain.update(&f, f.header.channel, (f.header.sample_rate as u64 / 40).max(1));
+    terrain.update(
+        &f,
+        f.header.channel,
+        (f.header.sample_rate as u64 / 40).max(1),
+    );
     f.header.latest_sample = 800;
     f.stereo.fill([1., 1.]);
-    terrain.update(&f, f.header.channel, (f.header.sample_rate as u64 / 40).max(1));
+    terrain.update(
+        &f,
+        f.header.channel,
+        (f.header.sample_rate as u64 / 40).max(1),
+    );
     let v = terrain.live[0][0];
     assert!(v > 0. && v < 1.);
     assert_eq!(terrain.rows.len(), 1);
     f.header.latest_sample = 3200;
-    terrain.update(&f, f.header.channel, (f.header.sample_rate as u64 / 40).max(1));
+    terrain.update(
+        &f,
+        f.header.channel,
+        (f.header.sample_rate as u64 / 40).max(1),
+    );
     assert_eq!(terrain.rows.len(), 3);
     assert!(terrain.rows[1][0][0] > v && terrain.rows[1][0][0] < terrain.live[0][0]);
     let mut s = Settings::default();

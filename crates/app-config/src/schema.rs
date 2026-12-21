@@ -22,6 +22,9 @@ pub struct Settings {
     pub strip_ms: u32,
     pub strip_gain_db: f32,
     pub strip_pin: bool,
+    // Accept profiles saved by the earlier position-lock toolbar.
+    #[serde(skip_serializing)]
+    pub strip_position_locked: bool,
     pub dock_configured: bool,
     pub reserve_screen: bool,
     pub dock_bottom: bool,
@@ -427,8 +430,13 @@ pub struct CymaticsOptions {
 
 impl Default for CymaticsOptions {
     fn default() -> Self {
-        Self { channel: analysis_engine::Channel::Mid, gain_db: 12., complexity: 8,
-            response_ms: 180., node_width: 0.12 }
+        Self {
+            channel: analysis_engine::Channel::Mid,
+            gain_db: 12.,
+            complexity: 8,
+            response_ms: 180.,
+            node_width: 0.12,
+        }
     }
 }
 
@@ -520,6 +528,7 @@ impl Default for Settings {
             strip_ms: 4000,
             strip_gain_db: 3.0,
             strip_pin: true,
+            strip_position_locked: false,
             dock_configured: false,
             reserve_screen: false,
             dock_bottom: false,
@@ -592,8 +601,10 @@ impl Settings {
         View {
             ribbon: self.floating,
             // Legacy studio ramps must not override the floating theme.
-            palette: if self.floating && self.view.color_mode == WaveformColorMode::MultiBand
-                && !Palette::ALL_COLOR_MAPS.contains(&self.view.palette) {
+            palette: if self.floating
+                && self.view.color_mode == WaveformColorMode::MultiBand
+                && !Palette::ALL_COLOR_MAPS.contains(&self.view.palette)
+            {
                 Palette::Default
             } else {
                 self.view.palette
@@ -671,7 +682,8 @@ impl Settings {
         if !(-24.0..=36.0).contains(&self.cymatics.gain_db)
             || !(2..=16).contains(&self.cymatics.complexity)
             || !(20.0..=1000.0).contains(&self.cymatics.response_ms)
-            || !(0.03..=0.4).contains(&self.cymatics.node_width) {
+            || !(0.03..=0.4).contains(&self.cymatics.node_width)
+        {
             return Err("invalid cymatics settings");
         }
         self.modules.validate()?;
@@ -698,8 +710,10 @@ fn cymatics_presets_round_trip_and_old_module_lists_migrate() {
         for key in ["order", "scale", "enabled"] {
             let list = modules.get_mut(key).unwrap().as_array_mut().unwrap();
             if key == "order" {
-                list.retain(|v| v.as_str() != Some("DigitalCymatics")
-                    && (count == 8 || v.as_str() != Some("WaveTerrain")));
+                list.retain(|v| {
+                    v.as_str() != Some("DigitalCymatics")
+                        && (count == 8 || v.as_str() != Some("WaveTerrain"))
+                });
             } else {
                 list.truncate(count);
             }
@@ -715,21 +729,39 @@ fn cymatics_presets_round_trip_and_old_module_lists_migrate() {
 
 fn read_order<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[ModuleKind; 9], D::Error> {
     let mut values = Vec::<ModuleKind>::deserialize(d)?;
-    if values.len() == 7 { values.push(ModuleKind::WaveTerrain); }
-    if values.len() == 8 { values.push(ModuleKind::DigitalCymatics); }
-    values.try_into().map_err(|_| serde::de::Error::custom("expected 7, 8 or 9 modules"))
+    if values.len() == 7 {
+        values.push(ModuleKind::WaveTerrain);
+    }
+    if values.len() == 8 {
+        values.push(ModuleKind::DigitalCymatics);
+    }
+    values
+        .try_into()
+        .map_err(|_| serde::de::Error::custom("expected 7, 8 or 9 modules"))
 }
 
 fn read_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[f32; 9], D::Error> {
     let mut values = Vec::<f32>::deserialize(d)?;
-    if values.len() == 7 { values.push(1.0); }
-    if values.len() == 8 { values.push(1.0); }
-    values.try_into().map_err(|_| serde::de::Error::custom("expected 7, 8 or 9 modules"))
+    if values.len() == 7 {
+        values.push(1.0);
+    }
+    if values.len() == 8 {
+        values.push(1.0);
+    }
+    values
+        .try_into()
+        .map_err(|_| serde::de::Error::custom("expected 7, 8 or 9 modules"))
 }
 
 fn read_enabled<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[bool; 9], D::Error> {
     let mut values = Vec::<bool>::deserialize(d)?;
-    if values.len() == 7 { values.push(false); }
-    if values.len() == 8 { values.push(false); }
-    values.try_into().map_err(|_| serde::de::Error::custom("expected 7, 8 or 9 modules"))
+    if values.len() == 7 {
+        values.push(false);
+    }
+    if values.len() == 8 {
+        values.push(false);
+    }
+    values
+        .try_into()
+        .map_err(|_| serde::de::Error::custom("expected 7, 8 or 9 modules"))
 }

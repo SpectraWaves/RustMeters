@@ -105,7 +105,11 @@ impl SpectrumMap {
         self.configure(h, view, width);
         let sample = |b: Bucket| {
             [
-                b.sample(if snapshot.mid_db.len() == bins { &snapshot.mid_db } else { &snapshot.smoothed_db }),
+                b.sample(if snapshot.mid_db.len() == bins {
+                    &snapshot.mid_db
+                } else {
+                    &snapshot.smoothed_db
+                }),
                 if snapshot.side_db.len() == bins {
                     b.sample(&snapshot.side_db)
                 } else {
@@ -257,7 +261,12 @@ impl Geometry {
         self.build_modules(layout, view, [snapshot; 6])
     }
 
-    pub fn build_modules(&mut self, layout: &Layout, view: &View, snapshots: [Option<&Snapshot>; 6]) -> &[Strip] {
+    pub fn build_modules(
+        &mut self,
+        layout: &Layout,
+        view: &View,
+        snapshots: [Option<&Snapshot>; 6],
+    ) -> &[Strip] {
         let out = &mut self.strips;
         out.clear();
         for (id, rect) in layout.rects().into_iter().enumerate() {
@@ -335,10 +344,14 @@ impl Geometry {
 
 // Fit the whole trace uniformly; preserve phase and leave room for the halo.
 fn stereo_fit(samples: &[[f32; 2]], view: &View, diamond: bool) -> f32 {
-    let extent = samples.iter().fold(1.0_f32, |peak, &[l,r]| {
-        let x = (r-l).abs() * view.stereo_width;
-        let y = (l+r).abs();
-        peak.max(if diamond { (x+y)*0.5 } else { x.max(y)*0.5 })
+    let extent = samples.iter().fold(1.0_f32, |peak, &[l, r]| {
+        let x = (r - l).abs() * view.stereo_width;
+        let y = (l + r).abs();
+        peak.max(if diamond {
+            (x + y) * 0.5
+        } else {
+            x.max(y) * 0.5
+        })
     });
     0.88 / extent
 }
@@ -349,15 +362,19 @@ mod tests {
 
     #[test]
     fn stereo_headroom_fits_high_gain_and_width_without_changing_phase() {
-        let samples = [[1.,1.],[-1.,1.],[2.,-0.5],[-0.25,0.75]];
-        let view = View { gain_db: 12., stereo_width: 2., ..Default::default() };
-        for diamond in [false,true] {
-            let fit = stereo_fit(&samples,&view,diamond);
-            for [l,r] in samples {
-                let x = (r-l).abs()*view.stereo_width;
-                let y = (l+r).abs();
-                let extent = if diamond { x+y } else { x.max(y) };
-                assert!(extent*0.5*fit <= 0.881);
+        let samples = [[1., 1.], [-1., 1.], [2., -0.5], [-0.25, 0.75]];
+        let view = View {
+            gain_db: 12.,
+            stereo_width: 2.,
+            ..Default::default()
+        };
+        for diamond in [false, true] {
+            let fit = stereo_fit(&samples, &view, diamond);
+            for [l, r] in samples {
+                let x = (r - l).abs() * view.stereo_width;
+                let y = (l + r).abs();
+                let extent = if diamond { x + y } else { x.max(y) };
+                assert!(extent * 0.5 * fit <= 0.881);
             }
         }
     }

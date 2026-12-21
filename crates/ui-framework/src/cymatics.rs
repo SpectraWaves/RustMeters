@@ -159,7 +159,8 @@ impl Cymatics {
         let density = ui.ctx().pixels_per_point() * 0.5;
         let w = (rect.width() * density).ceil().clamp(64., 512.) as usize;
         let h = (rect.height() * density).ceil().clamp(64., 320.) as usize;
-        let brightness = (level * 24.).sqrt().min(1.);
+        let rms_level = ((f.levels.rms_db + 60.0) / 60.0).clamp(0.0, 1.0);
+        let brightness = ((level * 24.0).sqrt() * rms_level).min(1.0);
         let mut image = ColorImage::filled([w, h], pal.meter_bg);
         // Precompute the standing waves along each axis once per frame.
         let basis = |n: usize| {
@@ -186,11 +187,11 @@ impl Cymatics {
         for (y, cy) in ys.iter().enumerate() {
             let v = (y as f32 + 0.5) / h as f32;
             let mut weights = [0.; 12];
-            for i in 0..modes {
+            for (i, energy) in self.energy.iter().enumerate().take(modes) {
                 let a = 1 + i % 4;
                 let b = 5 + i / 2;
                 let b = b.min(11);
-                let gain = self.energy[i] * scale;
+                let gain = *energy * scale;
                 weights[a] += gain * cy[b];
                 weights[b] += gain * cy[a];
             }

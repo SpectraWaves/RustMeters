@@ -141,6 +141,8 @@ fn exercise(device: &Device, queue: &Queue, format: TextureFormat) {
         raw_db: col.db.clone(),
         smoothed_db: vec![-36.; 513],
         peak_db: vec![-12.; 513],
+        mid_db: vec![-36.; 513],
+        side_db: vec![-42.; 513],
         waveform: vec![[-1., 1.]; 128],
         secondary: vec![],
         waveform_frames: 48_000,

@@ -782,7 +782,11 @@ impl Session {
         let prev_view = prev.display_for_dpi(self.display.effective_scale);
         self.controls.histories.select(&self.controls.source);
         self.worker.drain_columns(|column| {
-            if live && self.frozen.is_none() && column.header.epoch == status.epoch && self.controls.histories.record_column(column) {
+            if live
+                && self.frozen.is_none()
+                && column.header.epoch == status.epoch
+                && self.controls.histories.record_column(column)
+            {
                 gpu.meters
                     .push_column(&gpu.device, &gpu.queue, &prev_view, column);
             }
@@ -881,12 +885,20 @@ impl Session {
         if let Some(columns) = self.controls.histories.replay() {
             gpu.meters.clear_spectrogram();
             for column in columns {
-                gpu.meters.push_column(&gpu.device, &gpu.queue, &display_view, &column);
+                gpu.meters
+                    .push_column(&gpu.device, &gpu.queue, &display_view, &column);
             }
         }
         use app_config::ModuleKind as M;
-        let module_snapshots = [M::Spectrum,M::Spectrogram,M::Waveform,M::Stereometer,M::Oscilloscope,M::Loudness]
-            .map(|m| self.controls.histories.frame(m, snapshot));
+        let module_snapshots = [
+            M::Spectrum,
+            M::Spectrogram,
+            M::Waveform,
+            M::Stereometer,
+            M::Oscilloscope,
+            M::Loudness,
+        ]
+        .map(|m| self.controls.histories.frame(m, snapshot));
         gpu.meters.prepare_modules(
             &gpu.device,
             &gpu.queue,

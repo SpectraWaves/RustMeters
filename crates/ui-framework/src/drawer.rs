@@ -20,11 +20,13 @@ pub(super) enum Tab {
     Modules,
     Audio,
     Appearance,
+    History,
 }
-const TABS: [(Tab, &str); 3] = [
+const TABS: [(Tab, &str); 4] = [
     (Tab::Modules, "Modules"),
     (Tab::Audio, "Audio"),
     (Tab::Appearance, "Appearance"),
+    (Tab::History, "History"),
 ];
 
 fn choices<T: Copy>(
@@ -230,6 +232,7 @@ impl Controls {
                         }
                     }
                     Tab::Audio => self.audio_source_card(ui, s, data, pal, action),
+                    Tab::History => self.histories.panel(ui),
                     Tab::Appearance => {
                         if ui.available_width() >= 880. {
                             ui.columns(2, |cols| {
@@ -568,17 +571,33 @@ impl Controls {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
                     muted_label(ui, "Source:", pal);
-                    for (ch, name) in [(Channel::Left, "Left"), (Channel::Right, "Right"),
-                        (Channel::Mid, "Mid"), (Channel::Side, "Side")] {
+                    for (ch, name) in [
+                        (Channel::Left, "Left"),
+                        (Channel::Right, "Right"),
+                        (Channel::Mid, "Mid"),
+                        (Channel::Side, "Side"),
+                    ] {
                         if pill(ui, s.cymatics.channel == ch, name, pal).clicked() {
                             s.cymatics.channel = ch;
                         }
                     }
                 });
-                ui.add(egui::Slider::new(&mut s.cymatics.gain_db, -24.0..=36.0).text("Gain").suffix(" dB"));
+                ui.add(
+                    egui::Slider::new(&mut s.cymatics.gain_db, -24.0..=36.0)
+                        .text("Gain")
+                        .suffix(" dB"),
+                );
                 ui.add(egui::Slider::new(&mut s.cymatics.complexity, 2..=16).text("Complexity"));
-                ui.add(egui::Slider::new(&mut s.cymatics.response_ms, 20.0..=1000.0).text("Response").suffix(" ms"));
-                ui.add(egui::Slider::new(&mut s.cymatics.node_width, 0.03..=0.4).text("Line width").max_decimals(2));
+                ui.add(
+                    egui::Slider::new(&mut s.cymatics.response_ms, 20.0..=1000.0)
+                        .text("Response")
+                        .suffix(" ms"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut s.cymatics.node_width, 0.03..=0.4)
+                        .text("Line width")
+                        .max_decimals(2),
+                );
             });
         });
     }
@@ -1011,8 +1030,10 @@ impl Controls {
     }
 
     pub(crate) fn show_about(&mut self, ctx: &egui::Context, pal: ThemePalette) {
-        if !self.show_licenses {return;}
-        let response=egui::Modal::new(egui::Id::new("about_application"))
+        if !self.show_licenses {
+            return;
+        }
+        let response = egui::Modal::new(egui::Id::unique("about_application"))
             .frame(card_frame(pal))
             .show(ctx,|ui|{
                 ui.set_width((ctx.content_rect().width()-64.).clamp(120.,520.));
@@ -1050,7 +1071,9 @@ impl Controls {
                 close|=ui.button("Close").clicked();
                 close
             });
-        if response.inner || response.should_close() {self.show_licenses=false;}
+        if response.inner || response.should_close() {
+            self.show_licenses = false;
+        }
     }
 
     fn show_diagnostics_card(&self, ui: &mut Ui, data: &Dashboard<'_>, pal: ThemePalette) {

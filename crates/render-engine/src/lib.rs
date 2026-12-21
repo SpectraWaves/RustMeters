@@ -69,7 +69,10 @@ impl Meters {
         self.params = None;
     }
 
-    pub fn clear_spectrogram(&mut self) { self.history.clear(); self.params = None; }
+    pub fn clear_spectrogram(&mut self) {
+        self.history.clear();
+        self.params = None;
+    }
 
     /// Call once per ordered column, before prepare. No FFT is repeated.
     pub fn push_column(&mut self, device: &Device, queue: &Queue, view: &View, column: &Column) {
@@ -87,12 +90,22 @@ impl Meters {
         layout: &Layout,
         snapshot: Option<&Snapshot>,
     ) {
-        let snapshot = snapshot.filter(|s| self.history.last.is_none_or(|last|
-            (last.epoch,last.generation) <= (s.header.epoch,s.header.generation)));
+        let snapshot = snapshot.filter(|s| {
+            self.history.last.is_none_or(|last| {
+                (last.epoch, last.generation) <= (s.header.epoch, s.header.generation)
+            })
+        });
         self.prepare_modules(_device, queue, view, layout, [snapshot; 6]);
     }
 
-    pub fn prepare_modules(&mut self, _device: &Device, queue: &Queue, view: &View, layout: &Layout, mut snapshots: [Option<&Snapshot>; 6]) {
+    pub fn prepare_modules(
+        &mut self,
+        _device: &Device,
+        queue: &Queue,
+        view: &View,
+        layout: &Layout,
+        mut snapshots: [Option<&Snapshot>; 6],
+    ) {
         // Both queues are independent. A device or configuration switch can
         // arrive on either channel first. Never pair mismatched frequency axes.
         if let (Some(s), Some(last)) = (snapshots[1], self.history.last) {

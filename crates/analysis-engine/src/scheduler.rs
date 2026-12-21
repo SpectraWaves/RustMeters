@@ -43,8 +43,14 @@ impl Analyzer {
                 Stft::new(config.fft_size, config.hop_size, config.window)?,
                 Stft::new(config.fft_size, config.hop_size, config.window)?,
             ],
-            stereo_display: std::array::from_fn(|_| SpectrumDisplay::new(
-                config.fft_size / 2 + 1, config.attack_ms, config.release_ms, config.hold_ms)),
+            stereo_display: std::array::from_fn(|_| {
+                SpectrumDisplay::new(
+                    config.fft_size / 2 + 1,
+                    config.attack_ms,
+                    config.release_ms,
+                    config.hold_ms,
+                )
+            }),
             spectrum: Column {
                 db: Vec::with_capacity(config.fft_size / 2 + 1),
                 ..Default::default()
@@ -86,8 +92,12 @@ impl Analyzer {
         self.pending_gap |= self.previous.is_some() || frame.gap;
         self.gaps += u64::from(self.previous.is_some() || frame.gap);
         self.stft.reset();
-        for stft in &mut self.stereo_stft { stft.reset(); }
-        for display in &mut self.stereo_display { display.reset(); }
+        for stft in &mut self.stereo_stft {
+            stft.reset();
+        }
+        for display in &mut self.stereo_display {
+            display.reset();
+        }
         self.display.reset();
         self.last_view = None;
         self.spectrum.db.clear();
@@ -149,7 +159,8 @@ impl Analyzer {
 
         for (i, value) in [(l + r) * 0.5, (l - r) * 0.5].into_iter().enumerate() {
             if let Some(db) = self.stereo_stft[i].push(value)? {
-                self.stereo_display[i].update(db, 1000. * cfg.hop_size as f32 / frame.sample_rate as f32);
+                self.stereo_display[i]
+                    .update(db, 1000. * cfg.hop_size as f32 / frame.sample_rate as f32);
             }
         }
         let Some(db) = self.stft.push(sample)? else {
@@ -202,8 +213,10 @@ impl Analyzer {
         out.mid_db.clear();
         out.side_db.clear();
         if !self.spectrum.db.is_empty() {
-            out.mid_db.extend_from_slice(self.stereo_display[0].smoothed());
-            out.side_db.extend_from_slice(self.stereo_display[1].smoothed());
+            out.mid_db
+                .extend_from_slice(self.stereo_display[0].smoothed());
+            out.side_db
+                .extend_from_slice(self.stereo_display[1].smoothed());
             out.raw_db.extend_from_slice(&self.spectrum.db);
             out.smoothed_db.extend_from_slice(self.display.smoothed());
             out.peak_db.extend_from_slice(self.display.peaks());
