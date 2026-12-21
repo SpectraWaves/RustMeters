@@ -1,0 +1,79 @@
+name: Linux packaging
+# Builds native packages for the three major distro families in their own
+# containers: Arch (.pkg.tar.zst), Debian/Ubuntu (.deb), Fedora/RHEL (.rpm).
+# See packaging/README.md. Trigger manually or on packaging/script changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'packaging/**'
+      - 'scripts/package-linux.sh'
+      - 'scripts/make-source-tarball.sh'
+      - '.github/workflows/linux-packaging.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  arch:
+    name: Arch package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm base-devel cargo pkgconf alsa-lib \
+            wayland libxkbcommon librsvg git
+      - name: Build .pkg.tar.zst (makepkg cannot run as root)
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- bash scripts/package-linux.sh --format arch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minimeters-craft-arch
+          path: dist/*.pkg.tar.*
+          if-no-files-found: error
+
+  debian:
+    name: Debian package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y cargo pkg-config libasound2-dev \
+            libwayland-dev libxkbcommon-dev librsvg2-bin dpkg-dev
+      - name: Build .deb
+        run: bash scripts/package-linux.sh --format deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minimeters-craft-debian
+          path: dist/*.deb
+          if-no-files-found: error
+
+  fedora:
+    name: Fedora/RHEL package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          dnf install -y cargo rust pkgconf-pkgconfig alsa-lib-devel \
+            wayland-devel libxkbcommon-devel librsvg2-tools \
+            desktop-file-utils rpm-build
+      - name: Build .rpm
+        run: bash scripts/package-linux.sh --format rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minimeters-craft-rpm
+          path: dist/*.rpm
+          if-no-files-found: error
