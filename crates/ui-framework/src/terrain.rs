@@ -56,7 +56,7 @@ fn ink_at(s: &Settings, t: f32) -> Color32 {
 }
 
 fn lanes(r: Rect, s: &Settings) -> impl Iterator<Item = (Rect, Channel, Color32)> {
-    let secondary = s.waveform.channel_2.channel();
+    let secondary = s.wave_terrain.channel_2.channel();
     let mut top = r;
     let mut bottom = r;
     if secondary.is_some() {
@@ -174,7 +174,7 @@ impl Terrain {
             }
             ridge(&mut mesh, lane, &self.live, ch, gain, 0., s, 1.);
             p.add(mesh);
-            if s.waveform.channel_2.channel().is_some() || ch == Channel::Pan {
+            if s.wave_terrain.channel_2.channel().is_some() || ch == Channel::Pan {
                 label(ui, lane, ch, ink);
             }
         }

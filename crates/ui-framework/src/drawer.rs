@@ -355,6 +355,7 @@ impl Controls {
 
     fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette, title: &'static str) {
         ui.push_id(title, |ui| ui.vertical(|ui| {
+            let terrain = title == "Wave Terrain";
             section_title(ui, title, pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
@@ -398,8 +399,9 @@ impl Controls {
                                 (Channel2::Side, "Side"),
                                 (Channel2::Pan, "Pan"),
                             ] {
-                                if pill(ui, s.waveform.channel_2 == ch2, lbl, pal).clicked() {
-                                    s.waveform.channel_2 = ch2;
+                                let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
+                                if pill(ui, options.channel_2 == ch2, lbl, pal).clicked() {
+                                    options.channel_2 = ch2;
                                 }
                             }
                         });
@@ -422,27 +424,29 @@ impl Controls {
                                 (WaveformHistory::Fast, "Fast"),
                                 (WaveformHistory::Slow, "Slow"),
                             ] {
-                                if pill(ui, s.waveform.history == hist, lbl, pal).clicked() {
-                                    s.waveform.history = hist;
-                                    match hist {
+                                let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
+                                if pill(ui, options.history == hist, lbl, pal).clicked() {
+                                    options.history = hist;
+                                    if !terrain { match hist {
                                         WaveformHistory::Off => s.strip_ms = 4000,
                                         WaveformHistory::Fast => s.strip_ms = 2000,
                                         WaveformHistory::Slow => s.strip_ms = 8000,
-                                    }
+                                    }}
                                 }
                             }
                         });
                         ui.horizontal_wrapped(|ui| {
+                            let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
                             let (link_r, link_resp) =
                                 ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
-                            let link_bg = if s.waveform.sync_speed {
+                            let link_bg = if options.sync_speed {
                                 pal.accent
                             } else if link_resp.hovered() {
                                 pal.control_hover
                             } else {
                                 pal.control_bg
                             };
-                            let link_fg = if s.waveform.sync_speed {
+                            let link_fg = if options.sync_speed {
                                 pal.accent_text
                             } else {
                                 pal.text
@@ -454,10 +458,10 @@ impl Controls {
                                 .on_hover_text("Link waveform scroll speed to history duration")
                                 .clicked()
                             {
-                                s.waveform.sync_speed = !s.waveform.sync_speed;
+                                options.sync_speed = !options.sync_speed;
                             }
                             muted_label(ui, "Speed:", pal);
-                            speed_slider(ui, &mut s.waveform.speed, 165.0, pal);
+                            speed_slider(ui, &mut options.speed, 165.0, pal);
                         });
                     });
 
@@ -468,11 +472,13 @@ impl Controls {
                         ui.spacing_mut().item_spacing = vec2(6.0, 8.0);
                         ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Loop:", pal);
-                            toggle_switch(ui, &mut s.waveform.loop_mode, true, pal);
+                            let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
+                            toggle_switch(ui, &mut options.loop_mode, true, pal);
                         });
                         ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Timecode Overlay:", pal);
-                            toggle_switch(ui, &mut s.waveform.timecode_overlay, true, pal);
+                            let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
+                            toggle_switch(ui, &mut options.timecode_overlay, true, pal);
                         });
                         ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Gain:", pal);
@@ -482,7 +488,7 @@ impl Controls {
                                     .suffix(" dB"),
                             );
                         });
-                        muted_label(ui, &format!("Window: {} ms", s.effective_strip_ms()), pal);
+                        muted_label(ui, &format!("Window: {} ms", if terrain { s.effective_terrain_ms() } else { s.effective_strip_ms() }), pal);
                     });
                 });
             });

@@ -31,6 +31,8 @@ pub struct Settings {
     pub theme: ThemeName,
     pub modules: ModulesConfig,
     pub waveform: WaveformOptions,
+    /// Independent controls for the Wave Terrain module.
+    pub wave_terrain: WaveformOptions,
     pub routing: ChannelRoutingConfig,
     pub access_mode: SourceAccessMode,
     pub dpi_mode: DpiMode,
@@ -481,6 +483,7 @@ impl Default for Settings {
             theme: ThemeName::Direct,
             modules: ModulesConfig::default(),
             waveform: WaveformOptions::default(),
+            wave_terrain: WaveformOptions::default(),
             routing: ChannelRoutingConfig::default(),
             access_mode: SourceAccessMode::All,
             dpi_mode: DpiMode::Auto,
@@ -492,6 +495,11 @@ impl Default for Settings {
 impl Settings {
     pub fn effective_strip_ms(self) -> u32 {
         let base = self.strip_ms as f32 / self.waveform.speed.clamp(0.1, 4.0);
+        (base.round() as u32).clamp(50, 10_000)
+    }
+
+    pub fn effective_terrain_ms(self) -> u32 {
+        let base = self.strip_ms as f32 / self.wave_terrain.speed.clamp(0.1, 4.0);
         (base.round() as u32).clamp(50, 10_000)
     }
 
