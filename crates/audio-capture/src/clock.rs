@@ -4,7 +4,9 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::SeqCst};
 /// derived from QPC. Read the current QPC only on the UI side, never per sample.
 #[cfg(windows)]
 pub(crate) fn now_ns() -> Option<u64> {
-    use ::windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
+    use ::windows::Win32::System::Performance::{
+        QueryPerformanceCounter, QueryPerformanceFrequency,
+    };
     let mut ticks = 0;
     let mut hz = 0;
     // SAFETY: both API calls write a single i64 into valid, live local storage.
@@ -12,7 +14,9 @@ pub(crate) fn now_ns() -> Option<u64> {
         QueryPerformanceFrequency(&mut hz).ok()?;
         QueryPerformanceCounter(&mut ticks).ok()?;
     }
-    let nanos = u128::try_from(ticks).ok()?.checked_mul(1_000_000_000)?
+    let nanos = u128::try_from(ticks)
+        .ok()?
+        .checked_mul(1_000_000_000)?
         .checked_div(u128::try_from(hz).ok()?)?;
     nanos.try_into().ok()
 }
@@ -35,7 +39,11 @@ pub(crate) struct Anchor {
 impl Anchor {
     pub fn age_ms(self, epoch: u64, sample: u64, now_ns: u64) -> Option<f32> {
         let behind = self.index.wrapping_sub(sample);
-        if epoch != self.epoch || behind >= self.contiguous || self.timestamp_ns == 0 || self.rate == 0 {
+        if epoch != self.epoch
+            || behind >= self.contiguous
+            || self.timestamp_ns == 0
+            || self.rate == 0
+        {
             return None;
         }
         let elapsed = now_ns.checked_sub(self.timestamp_ns)?;
@@ -88,15 +96,19 @@ mod tests {
     fn clock_includes_packet_age_and_distance_to_fft_center_only_in_current_run() {
         let published = PublishedClock::default();
         let anchor = Anchor {
-            epoch: 7, index: 9_000, contiguous: 4096, rate: 48_000, timestamp_ns: 1_000_000_000,
+            epoch: 7,
+            index: 9_000,
+            contiguous: 4096,
+            rate: 48_000,
+            timestamp_ns: 1_000_000_000,
         };
         published.publish(anchor);
         let clock = published.snapshot().unwrap();
         let now = 1_004_000_000;
-        assert_eq!(clock.age_ms(7, 9_000-2_400, now), Some(54.0));
+        assert_eq!(clock.age_ms(7, 9_000 - 2_400, now), Some(54.0));
         assert_eq!(clock.age_ms(8, 9_000, now), None);
         assert_eq!(clock.age_ms(7, 9_001, now), None);
-        assert_eq!(clock.age_ms(7, 9_000-4096, now), None);
+        assert_eq!(clock.age_ms(7, 9_000 - 4096, now), None);
         published.publish(Anchor::default());
         assert!(published.snapshot().is_none());
     }

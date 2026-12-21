@@ -108,7 +108,8 @@ fn read(path: &Path) -> Result<Settings, Error> {
 fn parse(text: &str) -> Result<Settings, Error> {
     let mut settings: Settings = toml::from_str(text)?;
     // Older versions wrote toolbar_pinned=true even without user interaction.
-    if settings.toolbar_pinned && text.contains("toolbar_pinned")
+    if settings.toolbar_pinned
+        && text.contains("toolbar_pinned")
         && toml::from_str::<toml::Table>(text)?.contains_key("toolbar_pinned")
     {
         settings.toolbar_pinned = false;
@@ -175,5 +176,9 @@ fn old_toolbar_default_migrates_and_explicit_pin_persists() {
     let mut settings = Settings::default();
     assert!(!settings.toolbar_pinned);
     settings.toolbar_pinned = true;
-    assert!(parse(&toml::to_string(&settings).unwrap()).unwrap().toolbar_pinned);
+    assert!(
+        parse(&toml::to_string(&settings).unwrap())
+            .unwrap()
+            .toolbar_pinned
+    );
 }

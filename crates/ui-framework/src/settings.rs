@@ -125,7 +125,11 @@ pub fn show(ui: &mut Ui, s: &mut Settings) {
                 ui.selectable_value(&mut v.stereo_style, style, format!("{style:?}"));
             }
         });
-        ui.add(Slider::new(&mut v.stereo_width, 0.5..=2.0).text("Stereo display width").suffix("×"));
+        ui.add(
+            Slider::new(&mut v.stereo_width, 0.5..=2.0)
+                .text("Stereo display width")
+                .suffix("×"),
+        );
         ui.add(Slider::new(&mut a.vu_reference_db, -36.0..=0.).text("0 VU (dBFS sine)"));
     } else {
         v.multiband = false;

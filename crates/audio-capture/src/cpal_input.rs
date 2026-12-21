@@ -49,7 +49,9 @@ fn negotiate(device: &cpal::Device) -> Result<SupportedStreamConfig> {
     let ranges = device.supported_input_configs()?;
     // Consider only rates explicitly reported by this endpoint.
     let mut configs = ranges
-        .filter(|range| (1..=MAX_CHANNELS).contains(&range.channels()) && !range.sample_format().is_dsd())
+        .filter(|range| {
+            (1..=MAX_CHANNELS).contains(&range.channels()) && !range.sample_format().is_dsd()
+        })
         .collect::<Vec<_>>();
     configs.sort_by(|a, b| b.cmp_default_heuristics(a));
     for range in configs {
@@ -149,7 +151,10 @@ where
                 silent: false,
             };
             let route = routing.load();
-            if sink.try_push_routed(data, source_channels, route, time).is_err() {
+            if sink
+                .try_push_routed(data, source_channels, route, time)
+                .is_err()
+            {
                 invalid.store(true, Relaxed);
             }
         },

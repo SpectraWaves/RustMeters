@@ -1,74 +1,113 @@
 use analysis_engine::{AnalysisConfig, Worker};
-use audio_capture::{Capture,Source,State};
-use std::{thread,time::{Duration,Instant}};
+use audio_capture::{Capture, Source, State};
+use std::{
+    thread,
+    time::{Duration, Instant},
+};
 
 #[test]
 fn malformed_parameters_rejected_before_window_or_capture() {
-    let output=std::process::Command::new(env!("CARGO_BIN_EXE_desktop"))
-        .args(["--seconds","2","--fft","1500"]).output().unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_desktop"))
+        .args(["--seconds", "2", "--fft", "1500"])
+        .output()
+        .unwrap();
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("FFT size"));
 }
 
 #[test]
 fn synthetic_capture_through_worker_and_ui() {
-    let (mut capture,rx)=Capture::new().unwrap();
-    let mut worker=Worker::spawn(rx,AnalysisConfig::default()).unwrap();
-    let mut settings=app_config::Settings{floating:false,..Default::default()};
-    let mut controls=ui_framework::Controls::default();
-    let ctx=egui::Context::default();
+    let (mut capture, rx) = Capture::new().unwrap();
+    let mut worker = Worker::spawn(rx, AnalysisConfig::default()).unwrap();
+    let mut settings = app_config::Settings {
+        floating: false,
+        ..Default::default()
+    };
+    let mut controls = ui_framework::Controls::default();
+    let ctx = egui::Context::default();
     ui_framework::apply_theme(&ctx);
-    let mut last_epoch=0;
-    for source in [Source::Demo,Source::Silence] {
+    let mut last_epoch = 0;
+    for source in [Source::Demo, Source::Silence] {
         capture.start(source.clone());
-        controls.source=source.clone();
-        let deadline=Instant::now()+Duration::from_secs(5);
-        let mut last_column=None;
+        controls.source = source.clone();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut last_column = None;
         loop {
-            assert!(Instant::now()<deadline);
+            assert!(Instant::now() < deadline);
             thread::sleep(Duration::from_millis(5));
-            let status=capture.status();
-            if status.state!=State::Running || status.epoch==last_epoch { continue; }
-            worker.drain_columns(|c| if c.header.epoch==status.epoch {
-                assert_eq!(c.db.len(),2049);
-                last_column=Some(c.header.sequence);
+            let status = capture.status();
+            if status.state != State::Running || status.epoch == last_epoch {
+                continue;
+            }
+            worker.drain_columns(|c| {
+                if c.header.epoch == status.epoch {
+                    assert_eq!(c.db.len(), 2049);
+                    last_column = Some(c.header.sequence);
+                }
             });
-            let dsp=worker.metrics();
-            let Some(frame)=worker.latest().filter(|s|s.header.epoch==status.epoch) else {continue};
-            if last_column!=Some(frame.header.sequence) {continue;}
-            assert_eq!(frame.header.silent,source==Source::Silence);
-            let devices=capture.device_snapshot();
-            let data=ui_framework::Dashboard {
-                status:&status,active:true,frozen:false,devices:&devices,presets:&[],
-                snapshot:Some(frame),history_seconds:10.,audio:capture.metrics(),dsp,
-                fps:60.,diagnostics:"",notice:"",display:app_config::ResolvedDpi::default(),
-                monitors:&[],
+            let dsp = worker.metrics();
+            let Some(frame) = worker.latest().filter(|s| s.header.epoch == status.epoch) else {
+                continue;
             };
-            for scale in [1.0,1.5,2.0] {
-                let mut input=egui::RawInput {
-                    screen_rect:Some(egui::Rect::from_min_size(egui::Pos2::ZERO,egui::vec2(1280.,720.))),
+            if last_column != Some(frame.header.sequence) {
+                continue;
+            }
+            assert_eq!(frame.header.silent, source == Source::Silence);
+            let devices = capture.device_snapshot();
+            let data = ui_framework::Dashboard {
+                status: &status,
+                active: true,
+                frozen: false,
+                devices: &devices,
+                presets: &[],
+                snapshot: Some(frame),
+                history_seconds: 10.,
+                audio: capture.metrics(),
+                dsp,
+                fps: 60.,
+                diagnostics: "",
+                notice: "",
+                display: app_config::ResolvedDpi::default(),
+                monitors: &[],
+            };
+            for scale in [1.0, 1.5, 2.0] {
+                let mut input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1280., 720.),
+                    )),
                     ..Default::default()
                 };
-                input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap().native_pixels_per_point=Some(scale);
-                let output=ctx.run_ui(input,|ui|{
-                    let out=controls.show(ui,&mut settings,&data);
+                input
+                    .viewports
+                    .get_mut(&egui::ViewportId::ROOT)
+                    .unwrap()
+                    .native_pixels_per_point = Some(scale);
+                let output = ctx.run_ui(input, |ui| {
+                    let out = controls.show(ui, &mut settings, &data);
                     assert!(out.action.is_none());
-                    for r in [out.plots.spectrum,out.plots.spectrogram,out.plots.waveform] {
-                        assert!(r.width>400.*scale && r.height>50.*scale);
-                        assert!(r.x+r.width<=1280.*scale && r.y+r.height<=720.*scale);
+                    for r in [
+                        out.plots.spectrum,
+                        out.plots.spectrogram,
+                        out.plots.waveform,
+                    ] {
+                        assert!(r.width > 400. * scale && r.height > 50. * scale);
+                        assert!(r.x + r.width <= 1280. * scale && r.y + r.height <= 720. * scale);
                     }
-                    ui.fonts_mut(|fonts|assert!(fonts.glyph_width(&egui::FontId::proportional(14.),'M')>1.));
+                    ui.fonts_mut(|fonts| {
+                        assert!(fonts.glyph_width(&egui::FontId::proportional(14.), 'M') > 1.)
+                    });
                 });
                 assert!(!output.shapes.is_empty());
                 output.drop_without_applying_deltas();
             }
-            last_epoch=status.epoch;
+            last_epoch = status.epoch;
             break;
         }
     }
     capture.shutdown();
     worker.shutdown();
-    assert_eq!(worker.metrics().errors,0);
+    assert_eq!(worker.metrics().errors, 0);
 }
 
 #[test]
@@ -209,15 +248,51 @@ fn responsive_dpi_renders_cleanly_from_800x600_through_8k_and_tv() {
         ("1366x768 Laptop", 1366, 768, 1.0, app_config::DpiMode::Auto),
         ("1440x900 Laptop", 1440, 900, 1.0, app_config::DpiMode::Auto),
         ("1920x1080 FHD", 1920, 1080, 1.0, app_config::DpiMode::Auto),
-        ("1920x1080 Laptop 125%", 1920, 1080, 1.25, app_config::DpiMode::Auto),
+        (
+            "1920x1080 Laptop 125%",
+            1920,
+            1080,
+            1.25,
+            app_config::DpiMode::Auto,
+        ),
         ("2560x1440 QHD", 2560, 1440, 1.25, app_config::DpiMode::Auto),
-        ("3840x2160 4K Unscaled", 3840, 2160, 1.0, app_config::DpiMode::Auto),
-        ("3840x2160 4K @200%", 3840, 2160, 2.0, app_config::DpiMode::Auto),
+        (
+            "3840x2160 4K Unscaled",
+            3840,
+            2160,
+            1.0,
+            app_config::DpiMode::Auto,
+        ),
+        (
+            "3840x2160 4K @200%",
+            3840,
+            2160,
+            2.0,
+            app_config::DpiMode::Auto,
+        ),
         ("3840x2160 4K TV", 3840, 2160, 1.5, app_config::DpiMode::Tv),
         ("5120x2880 5K", 5120, 2880, 2.0, app_config::DpiMode::Auto),
-        ("7680x4320 8K Unscaled", 7680, 4320, 1.0, app_config::DpiMode::Auto),
-        ("7680x4320 8K @300%", 7680, 4320, 3.0, app_config::DpiMode::Auto),
-        ("7680x4320 8K TV 400%", 7680, 4320, 2.0, app_config::DpiMode::Tv),
+        (
+            "7680x4320 8K Unscaled",
+            7680,
+            4320,
+            1.0,
+            app_config::DpiMode::Auto,
+        ),
+        (
+            "7680x4320 8K @300%",
+            7680,
+            4320,
+            3.0,
+            app_config::DpiMode::Auto,
+        ),
+        (
+            "7680x4320 8K TV 400%",
+            7680,
+            4320,
+            2.0,
+            app_config::DpiMode::Tv,
+        ),
     ];
 
     for (label, phys_w, phys_h, os_scale, mode) in profiles {
@@ -341,7 +416,10 @@ fn tiny_and_transient_sizes_never_panic_during_monitor_transition() {
         for expanded in [false, true] {
             controls.settings_open = expanded;
             let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(w, h),
+                )),
                 ..Default::default()
             };
             let output = ctx.run_ui(input, |ui| {

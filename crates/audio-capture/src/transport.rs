@@ -235,7 +235,11 @@ impl AudioSink {
 
     /// Push pre-decoded stereo `Frame`s (e.g. from `audio-ipc` DAW bridge), re-stamping
     /// onto this capture session's epoch and contiguous index.
-    pub(crate) fn push_bridge_frames(&mut self, frames: &[Frame], routing: ChannelRouting) -> usize {
+    pub(crate) fn push_bridge_frames(
+        &mut self,
+        frames: &[Frame],
+        routing: ChannelRouting,
+    ) -> usize {
         if frames.is_empty() {
             return 0;
         }

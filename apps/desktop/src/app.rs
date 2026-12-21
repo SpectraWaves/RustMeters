@@ -99,7 +99,10 @@ pub fn default_source_for_mode(mode: SourceAccessMode) -> Source {
     }
 }
 
-pub fn monitor_info_from_handle(handle: Option<MonitorHandle>, scale_override: Option<f64>) -> MonitorInfo {
+pub fn monitor_info_from_handle(
+    handle: Option<MonitorHandle>,
+    scale_override: Option<f64>,
+) -> MonitorInfo {
     if let Some(m) = handle {
         let size = m.size();
         let pos = m.position();
@@ -176,8 +179,9 @@ impl Session {
             settings.view.multiband = true;
         }
         if !settings.dock_configured && options.seconds.is_none() {
-            settings.reserve_screen = cfg!(windows) || (cfg!(target_os="linux")
-                && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some());
+            settings.reserve_screen = cfg!(windows)
+                || (cfg!(target_os = "linux")
+                    && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some());
             settings.dock_bottom = false;
         }
         if let Some(bottom) = options.reserve_bottom {
@@ -191,8 +195,8 @@ impl Session {
             .and_then(|s| s.presets().ok())
             .unwrap_or_default();
         let policy = to_access_policy(settings.access_mode);
-        let (capture, input) =
-            Capture::with_registry(SourceRegistry::standard(), policy).map_err(|e| e.to_string())?;
+        let (capture, input) = Capture::with_registry(SourceRegistry::standard(), policy)
+            .map_err(|e| e.to_string())?;
         capture.set_routing(to_capture_routing(settings.routing));
         let mut worker =
             Worker::spawn(input, settings.analysis_config()).map_err(|e| e.to_string())?;
@@ -243,7 +247,10 @@ impl Session {
     /// Resolve display DPI before window creation so frame 0 already has the
     /// right size across 800x600..8K (internal or external). A first-run bar
     /// defaults to the full monitor width; a previously resized width is kept.
-    pub fn prepare_initial_display(&mut self, monitor: MonitorInfo) -> (PhysicalSize<u32>, PhysicalSize<u32>) {
+    pub fn prepare_initial_display(
+        &mut self,
+        monitor: MonitorInfo,
+    ) -> (PhysicalSize<u32>, PhysicalSize<u32>) {
         self.last_monitor = Some(monitor);
         self.display = monitor.resolve(self.settings.dpi_mode, self.settings.ui_scale);
         let (pw, ph) = if self.settings.floating {
@@ -796,8 +803,9 @@ impl Session {
             .map(|(i, m)| {
                 let pos = m.position();
                 let sz = m.size();
-                let is_current =
-                    pos.x == self.display.origin_x && pos.y == self.display.origin_y && sz.width == self.display.phys_width;
+                let is_current = pos.x == self.display.origin_x
+                    && pos.y == self.display.origin_y
+                    && sz.width == self.display.phys_width;
                 let primary_tag = window
                     .primary_monitor()
                     .is_some_and(|p| p.position() == pos && p.size() == sz);
@@ -864,13 +872,8 @@ impl Session {
         clamp_vp(&mut plots.scope);
         clamp_vp(&mut plots.levels);
         let display_view = self.settings.display_for_dpi(self.display.effective_scale);
-        gpu.meters.prepare(
-            &gpu.device,
-            &gpu.queue,
-            &display_view,
-            &plots,
-            snapshot,
-        );
+        gpu.meters
+            .prepare(&gpu.device, &gpu.queue, &display_view, &plots, snapshot);
         let clear_rgb = if self.settings.floating {
             self.settings.theme.meter_colors().1
         } else {
@@ -927,14 +930,21 @@ impl Session {
             delay = Duration::ZERO;
         }
         self.sync_window_geometry(window, gpu.max_texture_dim);
-        let reserve = self.settings.reserve_screen && self.settings.floating
+        let reserve = self.settings.reserve_screen
+            && self.settings.floating
             && !window.is_minimized().unwrap_or(false);
-        let height = (self.settings.strip_height as f32 * self.display.effective_scale).round() as u32;
-        if let Err(e) = self.dock.sync(window, reserve, self.settings.dock_bottom, height) {
+        let height =
+            (self.settings.strip_height as f32 * self.display.effective_scale).round() as u32;
+        if let Err(e) = self
+            .dock
+            .sync(window, reserve, self.settings.dock_bottom, height)
+        {
             self.settings.reserve_screen = false;
             self.message(e);
         }
-        if reserve { delay = delay.min(Duration::from_millis(500)); }
+        if reserve {
+            delay = delay.min(Duration::from_millis(500));
+        }
         self.fps_live =
             status.state != State::Error && (self.active || status.state != State::Stopped);
         if let Some(t) = self.notice_until {

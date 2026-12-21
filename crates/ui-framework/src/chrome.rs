@@ -95,7 +95,11 @@ pub fn paint_grip(p: &Painter, r: Rect, color: Color32) {
 /// Minimize underscore icon `_`.
 pub fn paint_minimize(p: &Painter, r: Rect, color: Color32) {
     let y = r.bottom() - 4.5;
-    p.hline((r.left() + 4.0)..=(r.right() - 4.0), y, Stroke::new(1.6, color));
+    p.hline(
+        (r.left() + 4.0)..=(r.right() - 4.0),
+        y,
+        Stroke::new(1.6, color),
+    );
 }
 
 /// Preset 3-pane layout box icon.
@@ -133,9 +137,16 @@ pub fn paint_pin_icon(p: &Painter, r: Rect, color: Color32, active: bool) {
         pos2(c.x - 2.8, c.y - 1.2),
     ];
     if active {
-        p.add(egui::Shape::convex_polygon(head.to_vec(), color, Stroke::NONE));
+        p.add(egui::Shape::convex_polygon(
+            head.to_vec(),
+            color,
+            Stroke::NONE,
+        ));
     } else {
-        p.add(egui::Shape::closed_line(head.to_vec(), Stroke::new(1.2, color)));
+        p.add(egui::Shape::closed_line(
+            head.to_vec(),
+            Stroke::new(1.2, color),
+        ));
     }
     p.line_segment(
         [pos2(c.x - 1.0, c.y + 1.0), pos2(c.x - 5.0, c.y + 5.0)],
@@ -174,10 +185,7 @@ pub fn paint_gear_icon(p: &Painter, r: Rect, color: Color32) {
     for i in 0..8 {
         let a = i as f32 * (TAU / 8.0);
         let dir = vec2(a.cos(), a.sin());
-        p.line_segment(
-            [c + dir * 3.4, c + dir * 5.4],
-            Stroke::new(1.5, color),
-        );
+        p.line_segment([c + dir * 3.4, c + dir * 5.4], Stroke::new(1.5, color));
     }
 }
 
@@ -220,7 +228,9 @@ pub fn paint_link_icon(p: &Painter, r: Rect, color: Color32) {
 /// Compact flat selection pill matching MiniMeters Settings (e.g. `Left`, `Multi-Band`, `Direct`).
 pub fn pill(ui: &mut Ui, selected: bool, label: &str, pal: ThemePalette) -> Response {
     let font = FontId::monospace(11.5);
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), pal.text);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font.clone(), pal.text);
     let desired = vec2((galley.size().x + 12.0).max(28.0), 21.0);
     let (rect, response) = ui.allocate_exact_size(desired, Sense::click());
     if ui.is_rect_visible(rect) {
@@ -235,19 +245,20 @@ pub fn pill(ui: &mut Ui, selected: bool, label: &str, pal: ThemePalette) -> Resp
         if bg != Color32::TRANSPARENT {
             ui.painter().rect_filled(rect, CornerRadius::same(2), bg);
         }
-        ui.painter().text(
-            rect.center(),
-            Align2::CENTER_CENTER,
-            label,
-            font,
-            fg,
-        );
+        ui.painter()
+            .text(rect.center(), Align2::CENTER_CENTER, label, font, fg);
     }
     response
 }
 
 /// Fixed-width grid pill (for Enable/Disable Modules, Theme, Color Map columns).
-pub fn grid_pill(ui: &mut Ui, selected: bool, label: &str, width: f32, pal: ThemePalette) -> Response {
+pub fn grid_pill(
+    ui: &mut Ui,
+    selected: bool,
+    label: &str,
+    width: f32,
+    pal: ThemePalette,
+) -> Response {
     let font = FontId::monospace(11.0);
     let desired = vec2(width, 20.0);
     let (rect, response) = ui.allocate_exact_size(desired, Sense::click());
@@ -278,7 +289,11 @@ pub fn grid_pill(ui: &mut Ui, selected: bool, label: &str, width: f32, pal: Them
 /// Sleek iOS/MiniMeters dark pill toggle switch (for Loop / Timecode Overlay).
 pub fn toggle_switch(ui: &mut Ui, on: &mut bool, enabled: bool, pal: ThemePalette) -> Response {
     let desired = vec2(32.0, 17.0);
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (rect, mut response) = ui.allocate_exact_size(desired, sense);
     if enabled && response.clicked() {
         *on = !*on;
@@ -341,14 +356,14 @@ pub fn speed_slider(ui: &mut Ui, speed: &mut f32, width: f32, pal: ThemePalette)
     let max = 4.0_f32;
     let handle_w = 34.0;
     let travel = (rect.width() - handle_w).max(1.0);
-    if response.dragged() || response.clicked() {
-        if let Some(pos) = response.interact_pointer_pos() {
-            let t = ((pos.x - rect.left() - handle_w * 0.5) / travel).clamp(0.0, 1.0);
-            let next = ((min + t * (max - min)) * 20.0).round() / 20.0;
-            if (next - *speed).abs() > 1e-4 {
-                *speed = next.clamp(min, max);
-                response.mark_changed();
-            }
+    if (response.dragged() || response.clicked())
+        && let Some(pos) = response.interact_pointer_pos()
+    {
+        let t = ((pos.x - rect.left() - handle_w * 0.5) / travel).clamp(0.0, 1.0);
+        let next = ((min + t * (max - min)) * 20.0).round() / 20.0;
+        if (next - *speed).abs() > 1e-4 {
+            *speed = next.clamp(min, max);
+            response.mark_changed();
         }
     }
     if response.double_clicked() {
@@ -364,8 +379,12 @@ pub fn speed_slider(ui: &mut Ui, speed: &mut f32, width: f32, pal: ThemePalette)
             Stroke::new(3.0, pal.control_hover),
         );
         let hx = rect.left() + t * travel;
-        let handle = Rect::from_min_size(pos2(hx, rect.top() + 1.0), vec2(handle_w, rect.height() - 2.0));
-        ui.painter().rect_filled(handle, CornerRadius::same(2), pal.accent);
+        let handle = Rect::from_min_size(
+            pos2(hx, rect.top() + 1.0),
+            vec2(handle_w, rect.height() - 2.0),
+        );
+        ui.painter()
+            .rect_filled(handle, CornerRadius::same(2), pal.accent);
         ui.painter().text(
             handle.center(),
             Align2::CENTER_CENTER,
@@ -404,7 +423,9 @@ pub fn toolbar_icon_btn(
 /// Toolbar text button (`Quit`).
 pub fn toolbar_text_btn(ui: &mut Ui, text: &str, active: bool, pal: ThemePalette) -> Response {
     let font = FontId::monospace(11.5);
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), font.clone(), pal.text);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), font.clone(), pal.text);
     let desired = vec2(galley.size().x + 12.0, 22.0);
     let (rect, response) = ui.allocate_exact_size(desired, Sense::click());
     if ui.is_rect_visible(rect) {
@@ -417,7 +438,8 @@ pub fn toolbar_text_btn(ui: &mut Ui, text: &str, active: bool, pal: ThemePalette
         };
         let fg = if active { pal.accent_text } else { pal.text };
         ui.painter().rect_filled(rect, CornerRadius::same(1), bg);
-        ui.painter().text(rect.center(), Align2::CENTER_CENTER, text, font, fg);
+        ui.painter()
+            .text(rect.center(), Align2::CENTER_CENTER, text, font, fg);
     }
     response
 }

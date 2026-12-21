@@ -26,9 +26,15 @@ fn wait_until(mut check: impl FnMut() -> bool) {
 #[ignore = "Run via scripts/test-linux-monitor.sh with the private test sink"]
 fn synthetic_application_stream() {
     let runtime = std::env::var("PULSE_RUNTIME_PATH").unwrap();
-    assert_eq!(std::env::var("PULSE_SERVER").unwrap(), format!("unix:{runtime}/meter"));
+    assert_eq!(
+        std::env::var("PULSE_SERVER").unwrap(),
+        format!("unix:{runtime}/meter")
+    );
     let devices = Capture::enumerate_with_policy(SourceAccessPolicy::AppAndDawOnly).unwrap();
-    let source = devices.into_iter().find(|d| matches!(d.source, Source::ApplicationStream { .. })).unwrap();
+    let source = devices
+        .into_iter()
+        .find(|d| matches!(d.source, Source::ApplicationStream { .. }))
+        .unwrap();
     let (mut capture, mut rx) = Capture::new().unwrap();
     capture.start(source.source);
     wait_until(|| {
@@ -121,14 +127,18 @@ fn overload_does_not_stall_shutdown() {
 fn access_policy_restricts_enumeration_and_opening() {
     let input_only = Capture::enumerate_with_policy(SourceAccessPolicy::InputOnly).unwrap();
     assert!(!input_only.is_empty());
-    assert!(input_only
-        .iter()
-        .all(|d| d.category == SourceCategory::AudioInput));
+    assert!(
+        input_only
+            .iter()
+            .all(|d| d.category == SourceCategory::AudioInput)
+    );
 
     let daw_only = Capture::enumerate_with_policy(SourceAccessPolicy::AppAndDawOnly).unwrap();
-    assert!(daw_only
-        .iter()
-        .any(|d| d.category == SourceCategory::DawBridge));
+    assert!(
+        daw_only
+            .iter()
+            .any(|d| d.category == SourceCategory::DawBridge)
+    );
     assert!(daw_only.iter().all(|d| matches!(
         d.category,
         SourceCategory::Application | SourceCategory::DawBridge
@@ -158,7 +168,10 @@ fn live_channel_routing_swaps_and_sums_without_restart() {
     wait_until(|| {
         let mut matched = 0usize;
         while let Ok(frame) = rx.pop() {
-            if frame.epoch == epoch && (frame.left - frame.right).abs() < 1e-6 && frame.left.abs() > 1e-4 {
+            if frame.epoch == epoch
+                && (frame.left - frame.right).abs() < 1e-6
+                && frame.left.abs() > 1e-4
+            {
                 matched += 1;
             }
         }

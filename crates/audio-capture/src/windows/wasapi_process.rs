@@ -163,8 +163,8 @@ pub(crate) fn capture_process(
             let now = Instant::now();
             let elapsed = now.duration_since(last_activity);
             if elapsed >= Duration::from_millis(16) {
-                let frames = ((RATE as f64 * elapsed.as_secs_f64()).round() as usize)
-                    .clamp(1, RATE / 20);
+                let frames =
+                    ((RATE as f64 * elapsed.as_secs_f64()).round() as usize).clamp(1, RATE / 20);
                 sink.push_silent(frames, clock::now_ns());
                 last_activity = now;
             }
@@ -182,7 +182,8 @@ mod tests {
     fn parses_windows_session_exe_name() {
         let id = r"{0.0.0.00000000}.{abc}|\Device\HarddiskVolume3\Program Files\Image-Line\FL Studio 21\FL64.exe%b{0000}";
         assert_eq!(parse_exe_name(id).as_deref(), Some("FL64"));
-        let chrome = r"{0.0.0.00000000}.{abc}|\Device\HarddiskVolume3\Google\Chrome\chrome.EXE%b{0000}";
+        let chrome =
+            r"{0.0.0.00000000}.{abc}|\Device\HarddiskVolume3\Google\Chrome\chrome.EXE%b{0000}";
         assert_eq!(parse_exe_name(chrome).as_deref(), Some("chrome"));
     }
 }

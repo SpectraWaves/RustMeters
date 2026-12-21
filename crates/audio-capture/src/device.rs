@@ -47,7 +47,10 @@ pub enum Source {
     /// Windows render endpoint ID or Linux sink name. None follows default output.
     Loopback(Option<String>),
     #[cfg(target_os = "linux")]
-    ApplicationStream { index: u32, name: String },
+    ApplicationStream {
+        index: u32,
+        name: String,
+    },
     /// An opaque CPAL device ID. None follows the default audio input.
     Input(Option<String>),
     /// Per-application / per-DAW Windows WASAPI process loopback (Win 10 20348+ / Win 11).

@@ -18,9 +18,7 @@ mod transport;
 mod windows;
 
 pub use backend::{Backend, Session};
-pub use device::{
-    DEFAULT_DAW_BRIDGE_PORT, Device, Source, SourceAccessPolicy, SourceCategory,
-};
+pub use device::{DEFAULT_DAW_BRIDGE_PORT, Device, Source, SourceAccessPolicy, SourceCategory};
 pub use metrics::Metrics;
 pub use provider::{
     AudioSourceProvider, CpalInputProvider, DawBridgeProvider, SourceRegistry, StreamInfo,

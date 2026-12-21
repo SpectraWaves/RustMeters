@@ -981,8 +981,10 @@ impl Controls {
     }
 
     pub(crate) fn show_about(&mut self, ctx: &egui::Context, pal: ThemePalette) {
-        if !self.show_licenses {return;}
-        let response=egui::Modal::new(egui::Id::new("about_application"))
+        if !self.show_licenses {
+            return;
+        }
+        let response=egui::Modal::new(egui::Id::unique("about_application"))
             .frame(card_frame(pal))
             .show(ctx,|ui|{
                 ui.set_width((ctx.content_rect().width()-64.).clamp(120.,520.));
@@ -1020,7 +1022,9 @@ impl Controls {
                 close|=ui.button("Close").clicked();
                 close
             });
-        if response.inner || response.should_close() {self.show_licenses=false;}
+        if response.inner || response.should_close() {
+            self.show_licenses = false;
+        }
     }
 
     fn show_diagnostics_card(&self, ui: &mut Ui, data: &Dashboard<'_>, pal: ThemePalette) {

@@ -504,11 +504,12 @@ fn resize_pair(
 
 // Energy balance is independent of phase correlation. Equal channel levels
 // must stay centered for mono, antiphase and uncorrelated stereo signals.
-fn stereo_pan(samples:&[[f32;2]])->Option<f32>{
-    let [left,right]=samples.iter().fold([0.0_f64;2],|[l,r],v|
-        [l+(v[0] as f64).powi(2),r+(v[1] as f64).powi(2)]);
-    let total=left+right;
-    (total>1e-16 && total.is_finite()).then(||((right-left)/total).clamp(-1.0,1.0) as f32)
+fn stereo_pan(samples: &[[f32; 2]]) -> Option<f32> {
+    let [left, right] = samples.iter().fold([0.0_f64; 2], |[l, r], v| {
+        [l + (v[0] as f64).powi(2), r + (v[1] as f64).powi(2)]
+    });
+    let total = left + right;
+    (total > 1e-16 && total.is_finite()).then(|| ((right - left) / total).clamp(-1.0, 1.0) as f32)
 }
 
 fn loudness_width(strip_w: f32, scale: f32) -> f32 {
@@ -689,28 +690,29 @@ impl Controls {
                     if hover.drag_started_by(egui::PointerButton::Primary) {
                         *action = Some(Action::Drag);
                     }
-                    if let (Some(pos), Some(f)) = (hover.hover_pos(), data.snapshot) {
-                        if rate > 0 && !f.smoothed_db.is_empty() {
-                            let x = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
-                            let hz = s.view.frequency_hz(x, rate);
-                            let k = (hz * f.header.fft_size as f32 / rate as f32).round() as usize;
-                            let k = k.max(usize::from(s.view.scale == Scale::Log));
-                            if let Some(db) = f.smoothed_db.get(k) {
-                                let p = ui.painter_at(rect);
-                                p.vline(
-                                    pos.x,
-                                    rect.y_range(),
-                                    Stroke::new(1.0, pal.muted.gamma_multiply(0.6)),
-                                );
-                                mono_text(
-                                    &p,
-                                    pos2(rect.right() - 6.0, rect.top() + 10.0),
-                                    Align2::RIGHT_CENTER,
-                                    format!("{} · {hz:.0}Hz {db:.1}dB", crate::piano::note_name(hz)),
-                                    9.5,
-                                    pal.accent,
-                                );
-                            }
+                    if let (Some(pos), Some(f)) = (hover.hover_pos(), data.snapshot)
+                        && rate > 0
+                        && !f.smoothed_db.is_empty()
+                    {
+                        let x = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
+                        let hz = s.view.frequency_hz(x, rate);
+                        let k = (hz * f.header.fft_size as f32 / rate as f32).round() as usize;
+                        let k = k.max(usize::from(s.view.scale == Scale::Log));
+                        if let Some(db) = f.smoothed_db.get(k) {
+                            let p = ui.painter_at(rect);
+                            p.vline(
+                                pos.x,
+                                rect.y_range(),
+                                Stroke::new(1.0, pal.muted.gamma_multiply(0.6)),
+                            );
+                            mono_text(
+                                &p,
+                                pos2(rect.right() - 6.0, rect.top() + 10.0),
+                                Align2::RIGHT_CENTER,
+                                format!("{} · {hz:.0}Hz {db:.1}dB", crate::piano::note_name(hz)),
+                                9.5,
+                                pal.accent,
+                            );
                         }
                     }
                 }
@@ -731,10 +733,15 @@ impl Controls {
                 ModuleKind::Stereometer => {
                     let canvas = Rect::from_min_max(
                         rect.min + vec2(5.0, 4.0),
-                        pos2(rect.right()-5.0,(rect.bottom()-23.0).max(rect.top()+5.0)),
+                        pos2(
+                            rect.right() - 5.0,
+                            (rect.bottom() - 23.0).max(rect.top() + 5.0),
+                        ),
                     );
-                    let sq = Rect::from_center_size(canvas.center(),
-                        egui::Vec2::splat(canvas.width().min(canvas.height()).max(1.0)));
+                    let sq = Rect::from_center_size(
+                        canvas.center(),
+                        egui::Vec2::splat(canvas.width().min(canvas.height()).max(1.0)),
+                    );
                     layout.stereo = to_vp(sq);
                     let drag = ui.interact(body, ui.scope_id().with("stereo_drag"), Sense::drag());
                     if drag.drag_started_by(egui::PointerButton::Primary) {
@@ -742,24 +749,54 @@ impl Controls {
                     }
                     let p = ui.painter_at(rect);
                     let bar = Rect::from_min_max(
-                        pos2(rect.left()+10.0,rect.bottom()-16.0),
-                        pos2((rect.right()-10.0).max(rect.left()+10.0),rect.bottom()-13.0),
+                        pos2(rect.left() + 10.0, rect.bottom() - 16.0),
+                        pos2(
+                            (rect.right() - 10.0).max(rect.left() + 10.0),
+                            rect.bottom() - 13.0,
+                        ),
                     );
-                    p.rect_filled(bar,1.0,pal.control_bg);
-                    p.vline(bar.center().x,(bar.top()-3.0)..=(bar.bottom()+3.0),Stroke::new(1.0,pal.muted));
+                    p.rect_filled(bar, 1.0, pal.control_bg);
+                    p.vline(
+                        bar.center().x,
+                        (bar.top() - 3.0)..=(bar.bottom() + 3.0),
+                        Stroke::new(1.0, pal.muted),
+                    );
                     let pan = data.snapshot.and_then(|f| stereo_pan(&f.stereo));
-                    let x = bar.center().x + pan.unwrap_or(0.0)*(bar.width()*0.5-3.0).max(0.0);
-                    p.rect_filled(Rect::from_center_size(pos2(x,bar.center().y),vec2(5.0,5.0)),
-                        1.0,if pan.is_some(){pal.accent}else{pal.muted});
-                    if rect.width()>=65.0 {
-                        for (x,text,align) in [(bar.left(),"L",Align2::LEFT_BOTTOM),(bar.center().x,"C",Align2::CENTER_BOTTOM),(bar.right(),"R",Align2::RIGHT_BOTTOM)]{
-                            mono_text(&p,pos2(x,rect.bottom()-1.0),align,text,8.0,pal.muted);
+                    let x =
+                        bar.center().x + pan.unwrap_or(0.0) * (bar.width() * 0.5 - 3.0).max(0.0);
+                    p.rect_filled(
+                        Rect::from_center_size(pos2(x, bar.center().y), vec2(5.0, 5.0)),
+                        1.0,
+                        if pan.is_some() { pal.accent } else { pal.muted },
+                    );
+                    if rect.width() >= 65.0 {
+                        for (x, text, align) in [
+                            (bar.left(), "L", Align2::LEFT_BOTTOM),
+                            (bar.center().x, "C", Align2::CENTER_BOTTOM),
+                            (bar.right(), "R", Align2::RIGHT_BOTTOM),
+                        ] {
+                            mono_text(
+                                &p,
+                                pos2(x, rect.bottom() - 1.0),
+                                align,
+                                text,
+                                8.0,
+                                pal.muted,
+                            );
                         }
                     }
-                    let correlation=data.snapshot.and_then(|f|f.levels.correlation)
-                        .map_or_else(||"—".to_owned(),|c|format!("{c:+.2}"));
-                    ui.interact(bar.expand(4.0),ui.scope_id().with("stereo_balance"),Sense::hover())
-                        .on_hover_text(format!("Stereo balance · L / C / R\nPhase correlation {correlation}"));
+                    let correlation = data
+                        .snapshot
+                        .and_then(|f| f.levels.correlation)
+                        .map_or_else(|| "—".to_owned(), |c| format!("{c:+.2}"));
+                    ui.interact(
+                        bar.expand(4.0),
+                        ui.scope_id().with("stereo_balance"),
+                        Sense::hover(),
+                    )
+                    .on_hover_text(format!(
+                        "Stereo balance · L / C / R\nPhase correlation {correlation}"
+                    ));
                 }
                 ModuleKind::Vu => {
                     draw_vu_module(ui, rect, data, pal);
@@ -949,10 +986,10 @@ mod divider_tests {
 }
 
 #[test]
-fn stereo_balance_is_centered_independently_of_phase(){
-    assert_eq!(stereo_pan(&[[0.5,0.5];32]),Some(0.0));
-    assert_eq!(stereo_pan(&[[0.5,-0.5];32]),Some(0.0));
-    assert_eq!(stereo_pan(&[[0.5,0.0];32]),Some(-1.0));
-    assert_eq!(stereo_pan(&[[0.0,0.5];32]),Some(1.0));
-    assert_eq!(stereo_pan(&[[0.0,0.0];32]),None);
+fn stereo_balance_is_centered_independently_of_phase() {
+    assert_eq!(stereo_pan(&[[0.5, 0.5]; 32]), Some(0.0));
+    assert_eq!(stereo_pan(&[[0.5, -0.5]; 32]), Some(0.0));
+    assert_eq!(stereo_pan(&[[0.5, 0.0]; 32]), Some(-1.0));
+    assert_eq!(stereo_pan(&[[0.0, 0.5]; 32]), Some(1.0));
+    assert_eq!(stereo_pan(&[[0.0, 0.0]; 32]), None);
 }

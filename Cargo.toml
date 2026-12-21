@@ -17,6 +17,7 @@ analysis-engine = { version = "0.1.0", path = "crates/analysis-engine" }
 render-engine = { version = "0.1.0", path = "crates/render-engine" }
 ui-framework = { version = "0.1.0", path = "crates/ui-framework" }
 app-config = { version = "0.1.0", path = "crates/app-config" }
+window-dock = { version = "0.1.0", path = "crates/window-dock" }
 cpal = "0.18.2"
 wasapi = "0.28.0"
 rtrb = "0.4.1"

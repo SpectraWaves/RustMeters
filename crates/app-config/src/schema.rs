@@ -517,8 +517,10 @@ impl Settings {
         View {
             ribbon: self.floating,
             // Legacy studio ramps must not override the floating theme.
-            palette: if self.floating && self.view.color_mode == WaveformColorMode::MultiBand
-                && !Palette::ALL_COLOR_MAPS.contains(&self.view.palette) {
+            palette: if self.floating
+                && self.view.color_mode == WaveformColorMode::MultiBand
+                && !Palette::ALL_COLOR_MAPS.contains(&self.view.palette)
+            {
                 Palette::Default
             } else {
                 self.view.palette
@@ -599,18 +601,30 @@ impl Settings {
 
 fn read_order<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[ModuleKind; 8], D::Error> {
     let mut values = Vec::<ModuleKind>::deserialize(d)?;
-    if values.len() == 7 { values.push(ModuleKind::WaveTerrain); }
-    values.try_into().map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
+    if values.len() == 7 {
+        values.push(ModuleKind::WaveTerrain);
+    }
+    values
+        .try_into()
+        .map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
 }
 
 fn read_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[f32; 8], D::Error> {
     let mut values = Vec::<f32>::deserialize(d)?;
-    if values.len() == 7 { values.push(1.0); }
-    values.try_into().map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
+    if values.len() == 7 {
+        values.push(1.0);
+    }
+    values
+        .try_into()
+        .map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
 }
 
 fn read_enabled<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[bool; 8], D::Error> {
     let mut values = Vec::<bool>::deserialize(d)?;
-    if values.len() == 7 { values.push(false); }
-    values.try_into().map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
+    if values.len() == 7 {
+        values.push(false);
+    }
+    values
+        .try_into()
+        .map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
 }

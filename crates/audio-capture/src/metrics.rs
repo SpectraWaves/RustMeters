@@ -30,7 +30,9 @@ impl Metrics {
     /// Estimated age on the Windows capture clock, before GPU and display latency.
     /// Unknown clocks and samples preceding a discontinuity return None.
     pub fn sample_age_ms(&self, epoch: u64, sample: u64) -> Option<f32> {
-        if self.stale { return None; }
+        if self.stale {
+            return None;
+        }
         self.anchor?.age_ms(epoch, sample, clock::now_ns()?)
     }
 }

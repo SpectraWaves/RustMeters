@@ -1,8 +1,8 @@
 use crate::{
     Action, Controls, Dashboard, RepositionTarget,
     chrome::{
-        paint_dropdown_arrow, paint_gear_icon, paint_grip, paint_hamburger_icon,
-        paint_minimize, paint_pause_icon, paint_pin_icon, paint_preset_icon, paint_record_dot,
+        paint_dropdown_arrow, paint_gear_icon, paint_grip, paint_hamburger_icon, paint_minimize,
+        paint_pause_icon, paint_pin_icon, paint_preset_icon, paint_record_dot,
         paint_reposition_icon, toolbar_icon_btn, toolbar_text_btn,
     },
     theme::ThemePalette,
@@ -95,16 +95,20 @@ impl Controls {
     ) {
         let expanded = self.expanded(s);
         let id = ui.make_persistent_id("mini_toolbar");
-        let bounds = ui.ctx().memory(|m| m.area_rect(id))
+        let bounds = ui
+            .ctx()
+            .memory(|m| m.area_rect(id))
             .map_or(vec2(580., 36.), |r| r.size());
         let zone = Rect::from_min_size(strip.min, bounds + vec2(6., 5.)).intersect(strip);
-        let (now, hover, pressing) = ui.input(|i| (
-            i.time,
-            i.pointer.hover_pos().is_some_and(|p| zone.contains(p)),
-            i.pointer.any_down(),
-        ));
-        let interacting = hover || Popup::is_any_open(ui.ctx())
-            || (pressing && self.toolbar_until.is_some());
+        let (now, hover, pressing) = ui.input(|i| {
+            (
+                i.time,
+                i.pointer.hover_pos().is_some_and(|p| zone.contains(p)),
+                i.pointer.any_down(),
+            )
+        });
+        let interacting =
+            hover || Popup::is_any_open(ui.ctx()) || (pressing && self.toolbar_until.is_some());
         if interacting {
             self.toolbar_until = Some(now + 0.28);
         } else if !s.toolbar_pinned {
@@ -113,7 +117,8 @@ impl Controls {
                 self.toolbar_until = None;
                 return;
             }
-            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(remaining));
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs_f64(remaining));
         }
         let max_popup_h = (ui.ctx().content_rect().height() - 36.0).max(68.0);
 
@@ -509,9 +514,10 @@ fn toolbar_reveals_on_hover_then_fully_hides() {
             let pal = crate::palette(s.theme);
             controls.show_toolbar(ui, strip, &mut s, &data, pal, &mut None);
         });
-        let visible = output.shapes.iter().any(|shape| {
-            matches!(&shape.shape, egui::Shape::Text(t) if t.galley.text() == "Quit")
-        });
+        let visible = output
+            .shapes
+            .iter()
+            .any(|shape| matches!(&shape.shape, egui::Shape::Text(t) if t.galley.text() == "Quit"));
         output.drop_without_applying_deltas();
         visible
     };

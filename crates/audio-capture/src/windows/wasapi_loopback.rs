@@ -107,9 +107,7 @@ pub(crate) fn capture(
         let signal = changed.clone();
         let mut callbacks = DeviceEventCallbacks::new();
         callbacks.set_default_device_callback(move |direction, role, _| {
-            if direction == Direction::Render
-                && matches!(role, Role::Console | Role::Multimedia)
-            {
+            if direction == Direction::Render && matches!(role, Role::Console | Role::Multimedia) {
                 signal.store(true, Relaxed);
             }
         });

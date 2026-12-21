@@ -63,9 +63,9 @@ impl Options {
                 }
                 "--no-audio" => options.no_audio = true,
                 "--access" => {
-                    let val = args
-                        .next()
-                        .ok_or_else(|| "Missing mode for --access (all|output|input|daw)".to_owned())?;
+                    let val = args.next().ok_or_else(|| {
+                        "Missing mode for --access (all|output|input|daw)".to_owned()
+                    })?;
                     options.access = Some(match val.to_ascii_lowercase().as_str() {
                         "all" => SourceAccessMode::All,
                         "output" | "os" | "loopback" => SourceAccessMode::SystemOutputOnly,
@@ -75,9 +75,9 @@ impl Options {
                     });
                 }
                 "--dpi" => {
-                    let val = args
-                        .next()
-                        .ok_or_else(|| "Missing value for --dpi (auto|native|tv|<scale>)".to_owned())?;
+                    let val = args.next().ok_or_else(|| {
+                        "Missing value for --dpi (auto|native|tv|<scale>)".to_owned()
+                    })?;
                     match val.to_ascii_lowercase().as_str() {
                         "auto" => options.dpi_mode = Some(DpiMode::Auto),
                         "native" | "os" => options.dpi_mode = Some(DpiMode::OsNative),
@@ -88,8 +88,12 @@ impl Options {
                             } else {
                                 raw.parse::<f32>().ok()
                             };
-                            let Some(scale) = parsed.filter(|s| s.is_finite() && (0.5..=4.0).contains(s)) else {
-                                return Err(format!("Invalid --dpi value '{val}' (use auto|native|tv|0.5..4.0|50%..400%)\n{USAGE}"));
+                            let Some(scale) =
+                                parsed.filter(|s| s.is_finite() && (0.5..=4.0).contains(s))
+                            else {
+                                return Err(format!(
+                                    "Invalid --dpi value '{val}' (use auto|native|tv|0.5..4.0|50%..400%)\n{USAGE}"
+                                ));
                             };
                             options.dpi_mode = Some(DpiMode::Custom);
                             options.ui_scale = Some(scale);
