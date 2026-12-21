@@ -1,9 +1,9 @@
 mod chrome;
-mod history;
+mod cymatics;
 mod drawer;
 mod layout;
-mod piano;
 mod preset_panel;
+mod piano;
 mod settings;
 mod source_picker;
 mod strip;
@@ -14,8 +14,8 @@ mod toolbar;
 use app_config::{DpiMode, ResolvedDpi, Settings};
 use audio_capture::{Device, Source, State, Status};
 use egui::{Align2, FontId, Key, RichText, Ui, vec2};
-use theme::*;
 pub use theme::{apply_theme, palette};
+use theme::*;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonitorChoice {
@@ -85,11 +85,11 @@ pub enum Action {
 }
 
 pub struct Controls {
-    pub histories: history::Histories,
     divider: strip::Divider,
     toolbar_until: Option<f64>,
     drawer_tab: drawer::Tab,
     terrain: terrain::Terrain,
+    cymatics: cymatics::Cymatics,
     pub source: Source,
     pub settings_open: bool,
     preset: String,
@@ -102,11 +102,11 @@ pub struct Controls {
 impl Default for Controls {
     fn default() -> Self {
         Self {
-            histories: Default::default(),
             divider: Default::default(),
             toolbar_until: None,
             drawer_tab: Default::default(),
             terrain: Default::default(),
+            cymatics: Default::default(),
             source: Source::default_os_audio(),
             settings_open: false,
             preset: String::new(),
@@ -196,9 +196,7 @@ impl Controls {
                     s.diagnostics = false;
                 }
                 if self.show_licenses {
-                    if key(Key::Escape) {
-                        self.show_licenses = false;
-                    }
+                    if key(Key::Escape) { self.show_licenses=false; }
                     return;
                 }
                 if key(Key::Escape) {
@@ -372,11 +370,7 @@ impl Controls {
             .resizable(true)
             .vscroll(true)
             .max_height((ui.ctx().content_rect().height() - 110.).max(140.))
-            .show(ui.ctx(), |ui| {
-                settings::show(ui, s);
-                ui.separator();
-                self.histories.panel(ui);
-            });
+            .show(ui.ctx(), |ui| settings::show(ui, s));
         egui::Window::new("Diagnostics")
             .open(&mut s.diagnostics)
             .default_pos(egui::pos2(24., 66.))

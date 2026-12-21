@@ -20,13 +20,11 @@ pub(super) enum Tab {
     Modules,
     Audio,
     Appearance,
-    History,
 }
-const TABS: [(Tab, &str); 4] = [
+const TABS: [(Tab, &str); 3] = [
     (Tab::Modules, "Modules"),
     (Tab::Audio, "Audio"),
     (Tab::Appearance, "Appearance"),
-    (Tab::History, "History"),
 ];
 
 fn choices<T: Copy>(
@@ -181,25 +179,21 @@ impl Controls {
                         if wave && ui.available_width() >= 890. {
                             ui.horizontal_top(|ui| {
                                 ui.allocate_ui(vec2(240., 0.), |ui| self.modules_card(ui, s, pal));
-                                ui.vertical(|ui| {
-                                    ui.columns(2, |columns| {
-                                        if s.modules.is_enabled(ModuleKind::Waveform) {
-                                            self.waveform_card(&mut columns[0], s, pal, "Waveform");
-                                        }
-                                        if s.modules.is_enabled(ModuleKind::WaveTerrain) {
-                                            self.waveform_card(&mut columns[1], s, pal, "Wave Terrain");
-                                        }
+                                if inline {
+                                    ui.allocate_ui(vec2(ui.available_width() - 244., 0.), |ui| {
+                                        self.wave_cards(ui, s, pal)
                                     });
-                                    if inline {
-                                        self.loudness_card(ui, s, data, pal, action);
-                                        meters.clear();
-                                    }
-                                });
+                                    self.loudness_card(ui, s, data, pal, action);
+                                    meters.clear();
+                                } else {
+                                    self.wave_cards(ui, s, pal);
+                                }
                             });
                         } else {
                             self.modules_card(ui, s, pal);
-                            if s.modules.is_enabled(ModuleKind::Waveform) { self.waveform_card(ui, s, pal, "Waveform"); }
-                            if s.modules.is_enabled(ModuleKind::WaveTerrain) { self.waveform_card(ui, s, pal, "Wave Terrain"); }
+                            if wave {
+                                self.wave_cards(ui, s, pal);
+                            }
                         }
                         let cols = (((ui.available_width() + 12.) / 285.) as usize).clamp(1, 4);
                         for row in meters.chunks(cols) {
@@ -211,6 +205,9 @@ impl Controls {
                                         }
                                         ModuleKind::Loudness => {
                                             self.loudness_card(ui, s, data, pal, action);
+                                        }
+                                        ModuleKind::DigitalCymatics => {
+                                            self.cymatics_card(ui, s, pal);
                                         }
                                         ModuleKind::Spectrum => {
                                             self.spectrum_card(ui, s, pal);
@@ -233,7 +230,6 @@ impl Controls {
                         }
                     }
                     Tab::Audio => self.audio_source_card(ui, s, data, pal, action),
-                    Tab::History => self.histories.panel(ui),
                     Tab::Appearance => {
                         if ui.available_width() >= 880. {
                             ui.columns(2, |cols| {
@@ -353,9 +349,27 @@ impl Controls {
         });
     }
 
-    fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette, title: &'static str) {
-        ui.push_id(title, |ui| ui.vertical(|ui| {
-            let terrain = title == "Wave Terrain";
+    fn wave_cards(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        ui.vertical(|ui| {
+            if s.modules.is_enabled(ModuleKind::Waveform) {
+                ui.push_id("waveform", |ui| self.waveform_card(ui, s, pal, "Waveform"));
+            }
+            if s.modules.is_enabled(ModuleKind::WaveTerrain) {
+                let mut local = s.terrain_settings();
+                ui.push_id("terrain", |ui| {
+                    self.waveform_card(ui, &mut local, pal, "Wave Terrain")
+                });
+                s.terrain.channel = local.analysis.channel;
+                s.terrain.options = local.waveform;
+                s.terrain.color_mode = local.view.color_mode;
+                s.terrain.ms = local.strip_ms;
+                s.terrain.gain_db = local.strip_gain_db;
+            }
+        });
+    }
+
+    fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette, title: &str) {
+        ui.vertical(|ui| {
             section_title(ui, title, pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
@@ -399,9 +413,8 @@ impl Controls {
                                 (Channel2::Side, "Side"),
                                 (Channel2::Pan, "Pan"),
                             ] {
-                                let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
-                                if pill(ui, options.channel_2 == ch2, lbl, pal).clicked() {
-                                    options.channel_2 = ch2;
+                                if pill(ui, s.waveform.channel_2 == ch2, lbl, pal).clicked() {
+                                    s.waveform.channel_2 = ch2;
                                 }
                             }
                         });
@@ -424,29 +437,27 @@ impl Controls {
                                 (WaveformHistory::Fast, "Fast"),
                                 (WaveformHistory::Slow, "Slow"),
                             ] {
-                                let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
-                                if pill(ui, options.history == hist, lbl, pal).clicked() {
-                                    options.history = hist;
-                                    if !terrain { match hist {
+                                if pill(ui, s.waveform.history == hist, lbl, pal).clicked() {
+                                    s.waveform.history = hist;
+                                    match hist {
                                         WaveformHistory::Off => s.strip_ms = 4000,
                                         WaveformHistory::Fast => s.strip_ms = 2000,
                                         WaveformHistory::Slow => s.strip_ms = 8000,
-                                    }}
+                                    }
                                 }
                             }
                         });
                         ui.horizontal_wrapped(|ui| {
-                            let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
                             let (link_r, link_resp) =
                                 ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
-                            let link_bg = if options.sync_speed {
+                            let link_bg = if s.waveform.sync_speed {
                                 pal.accent
                             } else if link_resp.hovered() {
                                 pal.control_hover
                             } else {
                                 pal.control_bg
                             };
-                            let link_fg = if options.sync_speed {
+                            let link_fg = if s.waveform.sync_speed {
                                 pal.accent_text
                             } else {
                                 pal.text
@@ -458,10 +469,10 @@ impl Controls {
                                 .on_hover_text("Link waveform scroll speed to history duration")
                                 .clicked()
                             {
-                                options.sync_speed = !options.sync_speed;
+                                s.waveform.sync_speed = !s.waveform.sync_speed;
                             }
                             muted_label(ui, "Speed:", pal);
-                            speed_slider(ui, &mut options.speed, 165.0, pal);
+                            speed_slider(ui, &mut s.waveform.speed, 165.0, pal);
                         });
                     });
 
@@ -472,13 +483,11 @@ impl Controls {
                         ui.spacing_mut().item_spacing = vec2(6.0, 8.0);
                         ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Loop:", pal);
-                            let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
-                            toggle_switch(ui, &mut options.loop_mode, true, pal);
+                            toggle_switch(ui, &mut s.waveform.loop_mode, true, pal);
                         });
                         ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Timecode Overlay:", pal);
-                            let options = if terrain { &mut s.wave_terrain } else { &mut s.waveform };
-                            toggle_switch(ui, &mut options.timecode_overlay, true, pal);
+                            toggle_switch(ui, &mut s.waveform.timecode_overlay, true, pal);
                         });
                         ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Gain:", pal);
@@ -488,11 +497,11 @@ impl Controls {
                                     .suffix(" dB"),
                             );
                         });
-                        muted_label(ui, &format!("Window: {} ms", if terrain { s.effective_terrain_ms() } else { s.effective_strip_ms() }), pal);
+                        muted_label(ui, &format!("Window: {} ms", s.effective_strip_ms()), pal);
                     });
                 });
             });
-        }));
+        });
     }
 
     fn loudness_card(
@@ -552,6 +561,28 @@ impl Controls {
         });
     }
 
+    fn cymatics_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        ui.vertical(|ui| {
+            section_title(ui, "Digital Cymatics", pal);
+            card_frame(pal).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal_wrapped(|ui| {
+                    muted_label(ui, "Source:", pal);
+                    for (ch, name) in [(Channel::Left, "Left"), (Channel::Right, "Right"),
+                        (Channel::Mid, "Mid"), (Channel::Side, "Side")] {
+                        if pill(ui, s.cymatics.channel == ch, name, pal).clicked() {
+                            s.cymatics.channel = ch;
+                        }
+                    }
+                });
+                ui.add(egui::Slider::new(&mut s.cymatics.gain_db, -24.0..=36.0).text("Gain").suffix(" dB"));
+                ui.add(egui::Slider::new(&mut s.cymatics.complexity, 2..=16).text("Complexity"));
+                ui.add(egui::Slider::new(&mut s.cymatics.response_ms, 20.0..=1000.0).text("Response").suffix(" ms"));
+                ui.add(egui::Slider::new(&mut s.cymatics.node_width, 0.03..=0.4).text("Line width").max_decimals(2));
+            });
+        });
+    }
+
     fn spectrum_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
         ui.vertical(|ui| {
             section_title(ui, "Spectrum", pal);
@@ -595,10 +626,7 @@ impl Controls {
                         s.analysis.window = Window::BlackmanHarris;
                     }
                 });
-                ui.horizontal(|ui| {
-                    muted_label(ui, "Peak Hold:", pal);
-                    toggle_switch(ui, &mut s.view.peak_hold, true, pal);
-                });
+                muted_label(ui, "Mid + Side", pal);
             });
         });
     }
@@ -746,7 +774,7 @@ impl Controls {
                         w,
                         pal,
                     )
-                    .on_hover_text("Apply to Waveform, Wave Terrain and Spectrogram")
+                    .on_hover_text("Apply to Waveform, Spectrogram and Terrain in Color Map mode")
                     .clicked()
                     {
                         s.view.color_mode = WaveformColorMode::ColorMap;
@@ -801,7 +829,6 @@ impl Controls {
                                 format!("App · {name} (stream {index})")
                             }
                             Source::DawBridge { port } => format!("DAW Bridge (127.0.0.1:{port})"),
-                            Source::Vst3 { id, .. } => format!("VST3 · {id}"),
                             Source::Demo => "Demo · Stereo".to_owned(),
                             Source::Silence => "Demo · Silence".to_owned(),
                             _ => "Device unavailable".to_owned(),
@@ -984,10 +1011,8 @@ impl Controls {
     }
 
     pub(crate) fn show_about(&mut self, ctx: &egui::Context, pal: ThemePalette) {
-        if !self.show_licenses {
-            return;
-        }
-        let response=egui::Modal::new(egui::Id::unique("about_application"))
+        if !self.show_licenses {return;}
+        let response=egui::Modal::new(egui::Id::new("about_application"))
             .frame(card_frame(pal))
             .show(ctx,|ui|{
                 ui.set_width((ctx.content_rect().width()-64.).clamp(120.,520.));
@@ -1025,9 +1050,7 @@ impl Controls {
                 close|=ui.button("Close").clicked();
                 close
             });
-        if response.inner || response.should_close() {
-            self.show_licenses = false;
-        }
+        if response.inner || response.should_close() {self.show_licenses=false;}
     }
 
     fn show_diagnostics_card(&self, ui: &mut Ui, data: &Dashboard<'_>, pal: ThemePalette) {

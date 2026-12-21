@@ -105,9 +105,9 @@ impl SpectrumMap {
         self.configure(h, view, width);
         let sample = |b: Bucket| {
             [
-                b.sample(&snapshot.smoothed_db),
-                if snapshot.peak_db.len() == bins {
-                    b.sample(&snapshot.peak_db)
+                b.sample(if snapshot.mid_db.len() == bins { &snapshot.mid_db } else { &snapshot.smoothed_db }),
+                if snapshot.side_db.len() == bins {
+                    b.sample(&snapshot.side_db)
                 } else {
                     -512.0
                 },

@@ -2662,6 +2662,7 @@ dependencies = [
  "analysis-engine",
  "app-config",
  "audio-capture",
+ "dsp-core",
  "egui",
  "epaint_default_fonts",
  "render-engine",

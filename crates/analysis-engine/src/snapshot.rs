@@ -58,6 +58,8 @@ pub struct Snapshot {
     pub raw_db: Vec<f32>,
     pub smoothed_db: Vec<f32>,
     pub peak_db: Vec<f32>,
+    pub mid_db: Vec<f32>,
+    pub side_db: Vec<f32>,
     /// Source frames available on the waveform time axis, capped at the
     /// configured duration. The first views after a reset may be shorter.
     pub waveform_frames: u32,
@@ -78,6 +80,8 @@ impl Snapshot {
             raw_db: Vec::with_capacity(MAX_BINS),
             smoothed_db: Vec::with_capacity(MAX_BINS),
             peak_db: Vec::with_capacity(MAX_BINS),
+            mid_db: Vec::with_capacity(MAX_BINS),
+            side_db: Vec::with_capacity(MAX_BINS),
             waveform: Vec::with_capacity(POINTS),
             secondary: Vec::with_capacity(POINTS),
             bands: std::array::from_fn(|_| Vec::with_capacity(POINTS)),

@@ -11,8 +11,8 @@ fn spectrum(in: Plot) -> vec4f {
     let edge = stroke(in,in.values.xy,size);
     let fill = (1.0-smoothstep(-1.0,1.0,(in.uv.y-y)*size.y))*(0.08+in.uv.y*0.42);
     var hold = 0.0;
-    if p.options.y != 0u {
-        hold = 0.83*stroke(in,in.values.zw,size)*step(0.0,mix(in.values.z,in.values.w,in.local.x));
+    {
+        hold = 0.83*stroke(in,in.values.zw,size)*1.0;
     }
     let line_col = select(aqua, theme_accent(), p.options.w >= 4u);
     let fill_col = select(vec3f(0.13,0.76,0.75), theme_accent() * 0.65, p.options.w >= 4u);
