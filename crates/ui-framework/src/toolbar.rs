@@ -5,6 +5,7 @@ use crate::{
         paint_pause_icon, paint_pin_icon, paint_preset_icon, paint_record_dot,
         paint_reposition_icon, toolbar_icon_btn, toolbar_text_btn,
     },
+    i18n::Strings,
     theme::ThemePalette,
 };
 use app_config::{ModuleKind, Settings};
@@ -93,6 +94,7 @@ impl Controls {
         pal: ThemePalette,
         action: &mut Option<Action>,
     ) {
+        let t = Strings::for_settings(s);
         let expanded = self.expanded(s);
         let id = ui.make_persistent_id("mini_toolbar");
         let bounds = ui
@@ -144,13 +146,18 @@ impl Controls {
                             let version = concat!("v", env!("CARGO_PKG_VERSION"));
                             let font = FontId::monospace(11.0);
                             let galley = ui.painter().layout_no_wrap(
-                                version.to_owned(), font, pal.text.gamma_multiply(0.85),
+                                version.to_owned(),
+                                font,
+                                pal.text.gamma_multiply(0.85),
                             );
                             let (rect, response) = ui.allocate_exact_size(
-                                vec2(galley.size().x + 4.0, 22.0), Sense::drag(),
+                                vec2(galley.size().x + 4.0, 22.0),
+                                Sense::drag(),
                             );
                             ui.painter().galley(
-                                rect.center() - galley.size() * 0.5, galley, pal.text,
+                                rect.center() - galley.size() * 0.5,
+                                galley,
+                                pal.text,
                             );
                             if response.drag_started_by(egui::PointerButton::Primary) {
                                 *action = Some(Action::Drag);
@@ -170,14 +177,14 @@ impl Controls {
                             );
                             let grip_resp = grip_resp
                                 .on_hover_cursor(CursorIcon::Grab)
-                                .on_hover_text("Drag to move window");
+                                .on_hover_text(t.drag_move);
                             if grip_resp.drag_started_by(egui::PointerButton::Primary) {
                                 *action = Some(Action::Drag);
                             }
 
                             // 3. Quit button
-                            if toolbar_text_btn(ui, "Quit", false, pal)
-                                .on_hover_text("Close application")
+                            if toolbar_text_btn(ui, t.quit, false, pal)
+                                .on_hover_text(t.close_app)
                                 .clicked()
                             {
                                 *action = Some(Action::Quit);
@@ -185,7 +192,7 @@ impl Controls {
 
                             // 4. Minimize button (_)
                             if toolbar_icon_btn(ui, vec2(22.0, 22.0), false, pal, paint_minimize)
-                                .on_hover_text("Minimize window")
+                                .on_hover_text(t.minimize_window)
                                 .clicked()
                             {
                                 *action = Some(Action::Minimize);
@@ -199,11 +206,11 @@ impl Controls {
                                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                                     .show(|ui| {
                                         ui.set_min_width(210.0);
-                                        egui::ScrollArea::vertical()
-                                            .max_height(max_popup_h)
-                                            .show(ui, |ui| {
+                                        egui::ScrollArea::vertical().max_height(max_popup_h).show(
+                                            ui,
+                                            |ui| {
                                                 ui.label(
-                                                    egui::RichText::new("QUICK PRESETS")
+                                                    egui::RichText::new(t.quick_presets)
                                                         .font(FontId::monospace(10.0))
                                                         .color(pal.muted),
                                                 );
@@ -213,7 +220,10 @@ impl Controls {
                                                     "Spectrum + Spectrogram",
                                                     "All Modules",
                                                 ] {
-                                                    if ui.button(name).clicked() {
+                                                    if ui
+                                                        .button(t.builtin_preset_label(name))
+                                                        .clicked()
+                                                    {
                                                         apply_builtin_preset(s, name);
                                                         ui.close();
                                                     }
@@ -221,7 +231,7 @@ impl Controls {
                                                 if !data.presets.is_empty() {
                                                     ui.separator();
                                                     ui.label(
-                                                        egui::RichText::new("SAVED PRESETS")
+                                                        egui::RichText::new(t.saved_presets)
                                                             .font(FontId::monospace(10.0))
                                                             .color(pal.muted),
                                                     );
@@ -241,13 +251,13 @@ impl Controls {
                                                             &mut self.preset,
                                                         )
                                                         .desired_width(120.0)
-                                                        .hint_text("Preset name")
+                                                        .hint_text(t.preset_name_hint)
                                                         .char_limit(48),
                                                     );
                                                     if ui
                                                         .add_enabled(
                                                             !self.preset.trim().is_empty(),
-                                                            egui::Button::new("Save"),
+                                                            egui::Button::new(t.save),
                                                         )
                                                         .clicked()
                                                     {
@@ -257,39 +267,40 @@ impl Controls {
                                                         ui.close();
                                                     }
                                                 });
-                                                if ui.button("Factory Defaults").clicked() {
+                                                if ui.button(t.factory_defaults).clicked() {
                                                     *action = Some(Action::Defaults);
                                                     ui.close();
                                                 }
-                                            });
+                                            },
+                                        );
                                     });
                             }
 
                             // 6. Reposition dropdown (full-width dock positions + multi-monitor switcher)
                             if strip.width() >= 580.0 {
                                 let repo_btn =
-                                    dropdown_button(ui, "Reposition", pal, paint_reposition_icon);
+                                    dropdown_button(ui, t.reposition, pal, paint_reposition_icon);
                                 Popup::menu(&repo_btn).show(|ui| {
                                     ui.set_min_width(210.0);
-                                    egui::ScrollArea::vertical()
-                                        .max_height(max_popup_h)
-                                        .show(ui, |ui| {
+                                    egui::ScrollArea::vertical().max_height(max_popup_h).show(
+                                        ui,
+                                        |ui| {
                                             egui::Grid::new("reposition_grid")
                                                 .spacing(vec2(4.0, 4.0))
                                                 .show(ui, |ui| {
-                                                    if ui.button("Dock Top").clicked() {
+                                                    if ui.button(t.dock_top).clicked() {
                                                         *action = Some(Action::Reposition(
                                                             RepositionTarget::Top,
                                                         ));
                                                         ui.close();
                                                     }
-                                                    if ui.button("Dock Bottom").clicked() {
+                                                    if ui.button(t.dock_bottom).clicked() {
                                                         *action = Some(Action::Reposition(
                                                             RepositionTarget::Bottom,
                                                         ));
                                                         ui.close();
                                                     }
-                                                    if ui.button("Center").clicked() {
+                                                    if ui.button(t.center).clicked() {
                                                         *action = Some(Action::Reposition(
                                                             RepositionTarget::Center,
                                                         ));
@@ -300,7 +311,8 @@ impl Controls {
                                             ui.horizontal(|ui| {
                                                 if ui
                                                     .button(format!(
-                                                        "Auto-Fit ({})",
+                                                        "{} ({})",
+                                                        t.auto_fit,
                                                         data.display.class.label()
                                                     ))
                                                     .clicked()
@@ -312,28 +324,50 @@ impl Controls {
                                                 }
                                             });
                                             ui.separator();
-                                            ui.label("Auto split with maximized apps");
-                                            if cfg!(windows) || (cfg!(target_os="linux") && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()) {
-                                                for (bottom, label) in [(false,"Reserve top"),(true,"Reserve bottom")] {
-                                                    if ui.selectable_label(s.reserve_screen && s.dock_bottom==bottom,label).clicked(){
-                                                        s.dock_configured=true;
-                                                        s.reserve_screen=true;
-                                                        s.dock_bottom=bottom;
+                                            ui.label(t.auto_split);
+                                            if cfg!(windows)
+                                                || (cfg!(target_os = "linux")
+                                                    && std::env::var_os(
+                                                        "HYPRLAND_INSTANCE_SIGNATURE",
+                                                    )
+                                                    .is_some())
+                                            {
+                                                for (bottom, label) in [
+                                                    (false, t.reserve_top),
+                                                    (true, t.reserve_bottom),
+                                                ] {
+                                                    if ui
+                                                        .selectable_label(
+                                                            s.reserve_screen
+                                                                && s.dock_bottom == bottom,
+                                                            label,
+                                                        )
+                                                        .clicked()
+                                                    {
+                                                        s.dock_configured = true;
+                                                        s.reserve_screen = true;
+                                                        s.dock_bottom = bottom;
                                                         ui.close();
                                                     }
                                                 }
-                                                if ui.selectable_label(!s.reserve_screen,"Floating (no reserved space)").clicked(){
-                                                    s.dock_configured=true;
-                                                    s.reserve_screen=false;
+                                                if ui
+                                                    .selectable_label(
+                                                        !s.reserve_screen,
+                                                        t.floating_no_reserve,
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    s.dock_configured = true;
+                                                    s.reserve_screen = false;
                                                     ui.close();
                                                 }
                                             } else {
-                                                ui.label("Screen reservation requires Windows or Hyprland.");
+                                                ui.label(t.reserve_requires);
                                             }
                                             if data.monitors.len() > 1 {
                                                 ui.separator();
                                                 ui.label(
-                                                    egui::RichText::new("SWITCH MONITOR")
+                                                    egui::RichText::new(t.switch_monitor)
                                                         .font(FontId::monospace(9.5))
                                                         .color(pal.muted),
                                                 );
@@ -348,7 +382,8 @@ impl Controls {
                                                     }
                                                 }
                                             }
-                                        });
+                                        },
+                                    );
                                 });
                             }
 
@@ -360,7 +395,7 @@ impl Controls {
                                 pal,
                                 |p, r, fg| paint_pin_icon(p, r, fg, s.strip_pin),
                             )
-                            .on_hover_text("Always on top (P)")
+                            .on_hover_text(t.always_on_top_hint)
                             .clicked()
                             {
                                 s.strip_pin = !s.strip_pin;
@@ -391,9 +426,9 @@ impl Controls {
                             }
                             if dot_resp
                                 .on_hover_text(if running {
-                                    "Audio capture active · Click to stop (Space)"
+                                    t.capture_active_hint
                                 } else {
-                                    "Audio capture stopped · Click to start (Space)"
+                                    t.capture_stopped_hint
                                 })
                                 .clicked()
                             {
@@ -409,9 +444,9 @@ impl Controls {
                                 paint_pause_icon,
                             )
                             .on_hover_text(if data.frozen {
-                                "Resume meters (F)"
+                                t.resume_meters_hint
                             } else {
-                                "Pause / freeze display (F)"
+                                t.pause_display_hint
                             })
                             .clicked()
                                 && data.active
@@ -437,20 +472,23 @@ impl Controls {
                                     .rect_filled(set_rect, CornerRadius::same(1), bg);
                                 paint_gear_icon(
                                     ui.painter(),
-                                    Rect::from_min_size(set_rect.min + vec2(4.0, 3.0), vec2(16.0, 16.0)),
+                                    Rect::from_min_size(
+                                        set_rect.min + vec2(4.0, 3.0),
+                                        vec2(16.0, 16.0),
+                                    ),
                                     fg,
                                 );
                                 if set_w > 30.0 {
                                     ui.painter().text(
                                         pos2(set_rect.left() + 23.0, set_rect.center().y),
                                         Align2::LEFT_CENTER,
-                                        "Settings",
+                                        t.settings,
                                         font,
                                         fg,
                                     );
                                 }
                             }
-                            if set_resp.on_hover_text("Toggle Settings (S)").clicked() {
+                            if set_resp.on_hover_text(t.toggle_settings_hint).clicked() {
                                 self.settings_open = !expanded;
                                 s.diagnostics = false;
                             }
@@ -464,9 +502,9 @@ impl Controls {
                                 paint_hamburger_icon,
                             )
                             .on_hover_text(if s.toolbar_pinned {
-                                "Auto-hide toolbar when mouse leaves"
+                                t.toolbar_autohide_hint
                             } else {
-                                "Keep toolbar visible"
+                                t.toolbar_keep_hint
                             })
                             .clicked()
                             {

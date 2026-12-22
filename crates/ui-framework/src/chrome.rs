@@ -349,7 +349,13 @@ fn rgb_dark_track(c: Color32) -> Color32 {
 }
 
 /// Custom MiniMeters Speed slider with accent numeric pill handle (`[1.00] ━━━━━━━━`).
-pub fn speed_slider(ui: &mut Ui, speed: &mut f32, width: f32, pal: ThemePalette) -> Response {
+pub fn speed_slider(
+    ui: &mut Ui,
+    speed: &mut f32,
+    width: f32,
+    hint: &str,
+    pal: ThemePalette,
+) -> Response {
     let desired = vec2(width, 22.0);
     let (rect, mut response) = ui.allocate_exact_size(desired, Sense::click_and_drag());
     let min = 0.25_f32;
@@ -393,7 +399,7 @@ pub fn speed_slider(ui: &mut Ui, speed: &mut f32, width: f32, pal: ThemePalette)
             pal.accent_text,
         );
     }
-    response.on_hover_text("Scroll speed multiplier (double-click to reset to 1.00)")
+    response.on_hover_text(hint)
 }
 
 /// Toolbar square/compact button with custom painter callback.

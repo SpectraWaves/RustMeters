@@ -1,12 +1,12 @@
-use crate::theme::*;
+use crate::{i18n::Strings, theme::*};
 use analysis_engine::{Channel, Window};
 use app_config::{Layout, Settings};
 use egui::{Slider, Ui};
 use render_engine::{Palette, Scale};
 
-pub fn layout(ui: &mut Ui, layout: &mut Layout) {
+pub fn layout(ui: &mut Ui, t: &Strings, layout: &mut Layout) {
     egui::ComboBox::from_id_salt("layout")
-        .selected_text(format!("{layout:?}"))
+        .selected_text(t.layout_label(*layout))
         .width(96.)
         .show_ui(ui, |ui| {
             for mode in [
@@ -16,34 +16,41 @@ pub fn layout(ui: &mut Ui, layout: &mut Layout) {
                 Layout::History,
                 Layout::Waveform,
             ] {
-                ui.selectable_value(layout, mode, format!("{mode:?}"));
+                ui.selectable_value(layout, mode, t.layout_label(mode));
             }
         });
 }
 
-pub fn channel(ui: &mut Ui, channel: &mut Channel) {
+pub fn channel(ui: &mut Ui, t: &Strings, channel: &mut Channel) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.;
-        for (mode, label, hint) in [
-            (Channel::Left, "L", "Left"),
-            (Channel::Right, "R", "Right"),
-            (Channel::Mid, "M", "Mid  (L + R) / 2"),
-            (Channel::Side, "S", "Side  (L - R) / 2"),
-        ] {
-            ui.selectable_value(channel, mode, label)
+        for mode in [Channel::Left, Channel::Right, Channel::Mid, Channel::Side] {
+            let hint = match mode {
+                Channel::Left | Channel::Right => t.channel_label(mode).to_owned(),
+                Channel::Mid => format!("{}  (L + R) / 2", t.channel_label(mode)),
+                _ => format!("{}  (L - R) / 2", t.channel_label(mode)),
+            };
+            let short = match mode {
+                Channel::Left => "L",
+                Channel::Right => "R",
+                Channel::Mid => "M",
+                _ => "S",
+            };
+            ui.selectable_value(channel, mode, short)
                 .on_hover_text(hint);
         }
     });
 }
 
 pub fn show(ui: &mut Ui, s: &mut Settings) {
+    let t = Strings::for_settings(s);
     let a = &mut s.analysis;
     let v = &mut s.view;
     ui.set_min_width(305.);
-    ui.colored_label(MINT, "ANALYSIS");
+    ui.colored_label(MINT, t.analysis);
     ui.horizontal(|ui| {
-        ui.label("Channel");
-        channel(ui, &mut a.channel);
+        ui.label(t.channel);
+        channel(ui, t, &mut a.channel);
     });
     ui.horizontal(|ui| {
         ui.label("FFT");
@@ -68,29 +75,29 @@ pub fn show(ui: &mut Ui, s: &mut Settings) {
             });
     });
     ui.horizontal(|ui| {
-        ui.label("Window");
+        ui.label(t.window);
         ui.selectable_value(&mut a.window, Window::Hann, "Hann");
         ui.selectable_value(&mut a.window, Window::BlackmanHarris, "Blackman-Harris");
     });
     ui.add(
         Slider::new(&mut a.attack_ms, 0.0..=5000.)
             .logarithmic(true)
-            .text("Attack (ms)"),
+            .text(t.attack),
     );
     ui.add(
         Slider::new(&mut a.release_ms, 0.0..=5000.)
             .logarithmic(true)
-            .text("Release (ms)"),
+            .text(t.release),
     );
-    ui.checkbox(&mut v.peak_hold, "Peak hold");
+    ui.checkbox(&mut v.peak_hold, t.peak_hold);
     ui.add_enabled(
         v.peak_hold,
-        Slider::new(&mut a.hold_ms, 0.0..=10000.).text("Hold (ms)"),
+        Slider::new(&mut a.hold_ms, 0.0..=10000.).text(t.hold),
     );
     ui.separator();
-    ui.colored_label(MINT, "DISPLAY");
+    ui.colored_label(MINT, t.display);
     ui.horizontal(|ui| {
-        layout(ui, &mut s.layout);
+        layout(ui, t, &mut s.layout);
         ui.selectable_value(&mut v.scale, Scale::Log, "Log");
         ui.selectable_value(&mut v.scale, Scale::Linear, "Linear");
     });
@@ -99,44 +106,44 @@ pub fn show(ui: &mut Ui, s: &mut Settings) {
             ui.selectable_value(&mut v.palette, p, format!("{p:?}"));
         }
     });
-    ui.add(Slider::new(&mut v.gain_db, -48.0..=48.).text("Visual gain (dB)"));
-    ui.add(Slider::new(&mut v.floor_db, -160.0..=-20.).text("Floor (dB)"));
-    ui.add(Slider::new(&mut v.ceiling_db, -12.0..=24.).text("Ceiling (dB)"));
-    ui.add(Slider::new(&mut v.history_secs, 1.0..=30.).text("History (s)"));
+    ui.add(Slider::new(&mut v.gain_db, -48.0..=48.).text(t.visual_gain));
+    ui.add(Slider::new(&mut v.floor_db, -160.0..=-20.).text(t.floor_db));
+    ui.add(Slider::new(&mut v.ceiling_db, -12.0..=24.).text(t.ceiling_db));
+    ui.add(Slider::new(&mut v.history_secs, 1.0..=30.).text(t.history_secs));
     ui.add(
         Slider::new(&mut a.waveform_ms, 10..=10000)
             .logarithmic(true)
-            .text("Waveform (ms)"),
+            .text(t.waveform_ms),
     );
     ui.horizontal(|ui| {
         ui.label("FPS");
         for fps in [30, 60, 120] {
             ui.selectable_value(&mut s.fps, fps, fps.to_string());
         }
-        ui.checkbox(&mut s.always_on_top, "Pin on top");
+        ui.checkbox(&mut s.always_on_top, t.pin_on_top);
     });
     ui.separator();
-    ui.checkbox(&mut a.extended, "Stereo, scope and loudness");
+    ui.checkbox(&mut a.extended, t.stereo_scope_loudness);
     if a.extended {
-        ui.checkbox(&mut v.multiband, "Three-band waveform");
+        ui.checkbox(&mut v.multiband, t.three_band_waveform);
         ui.horizontal_wrapped(|ui| {
             ui.label("Stereometer");
             for style in render_engine::StereoStyle::ALL {
-                ui.selectable_value(&mut v.stereo_style, style, format!("{style:?}"));
+                ui.selectable_value(&mut v.stereo_style, style, t.stereo_style_label(style));
             }
         });
         ui.add(
             Slider::new(&mut v.stereo_width, 0.5..=2.0)
-                .text("Stereo display width")
+                .text(t.stereo_display_width)
                 .suffix("×"),
         );
-        ui.add(Slider::new(&mut a.vu_reference_db, -36.0..=0.).text("0 VU (dBFS sine)"));
+        ui.add(Slider::new(&mut a.vu_reference_db, -36.0..=0.).text(t.vu_ref_sine));
     } else {
         v.multiband = false;
     }
-    ui.checkbox(&mut s.diagnostics, "Diagnostics");
+    ui.checkbox(&mut s.diagnostics, t.diagnostics);
     ui.separator();
-    ui.small("Space  Start / stop     F  Freeze     R  Reset");
-    ui.small("D  Diagnostics     P  Pin     S  Settings");
-    ui.small("Changing analysis settings restarts measurement.");
+    ui.small(t.shortcuts_1);
+    ui.small(t.shortcuts_2);
+    ui.small(t.settings_restart_note);
 }

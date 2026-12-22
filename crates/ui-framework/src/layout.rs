@@ -1,4 +1,5 @@
-use crate::{Dashboard, theme::*};
+use crate::{Dashboard, i18n::Strings, theme::*};
+use analysis_engine::Channel;
 use app_config::{Layout, Settings};
 use egui::{Align2, Color32, FontId, Painter, Rect, Stroke, StrokeKind, Ui, pos2, vec2};
 use render_engine::{Layout as Plots, Rect as Viewport, Scale};
@@ -75,6 +76,7 @@ fn frequency(value: f32) -> String {
 
 fn ticks(p: &Painter, rect: Rect, meter: Meter, settings: &Settings, rate: u32, seconds: f32) {
     use Meter::*;
+    let t = Strings::for_settings(settings);
     let v = settings.view;
     let font = FontId::monospace(10.);
     let x_label = |x: f32, s: String| {
@@ -158,7 +160,10 @@ fn ticks(p: &Painter, rect: Rect, meter: Meter, settings: &Settings, rate: u32, 
             }
             if meter == Waveform {
                 if v.multiband {
-                    for (i, name) in ["High", "Mid", "Low"].iter().enumerate() {
+                    for (i, name) in [t.high, t.channel_label(Channel::Mid), t.low]
+                        .iter()
+                        .enumerate()
+                    {
                         y_label((i as f32 + 0.5) / 3., name.to_string());
                     }
                 } else {
@@ -202,6 +207,7 @@ fn text(p: &Painter, r: Rect, label: &str, detail: &str, color: Color32) {
 
 pub fn plots(ui: &mut Ui, area: Rect, s: &Settings, data: &Dashboard<'_>) -> Plots {
     use Meter::*;
+    let t = Strings::for_settings(s);
     let mut result = Plots::default();
     let rate = data
         .snapshot
@@ -258,10 +264,11 @@ pub fn plots(ui: &mut Ui, area: Rect, s: &Settings, data: &Dashboard<'_>) -> Plo
             Spectrum => {
                 result.spectrum = viewport;
                 (
-                    "Spectrum",
+                    t.spectrum,
                     format!(
-                        "{:?}  ·  {} FFT  ·  Hz / dBFS",
-                        s.analysis.channel, s.analysis.fft_size
+                        "{}  ·  {} FFT  ·  Hz / dBFS",
+                        t.channel_label(s.analysis.channel),
+                        s.analysis.fft_size
                     ),
                     MINT,
                 )
@@ -269,7 +276,7 @@ pub fn plots(ui: &mut Ui, area: Rect, s: &Settings, data: &Dashboard<'_>) -> Plo
             History => {
                 result.spectrogram = viewport;
                 (
-                    "Spectrogram",
+                    t.spectrogram,
                     format!("Hz  ·  {:.2} s  ·  {:?}", history, s.view.palette),
                     Color32::from_rgb(161, 153, 255),
                 )
@@ -277,16 +284,15 @@ pub fn plots(ui: &mut Ui, area: Rect, s: &Settings, data: &Dashboard<'_>) -> Plo
             Waveform => {
                 result.waveform = viewport;
                 (
-                    "Waveform",
-                    format!(
-                        "{}  ·  {} ms  ·  {:+.1} dB display",
+                    t.waveform,
+                    t.waveform_detail(
                         if s.view.multiband {
-                            "3 bands"
+                            t.three_bands
                         } else {
-                            "Full band"
+                            t.full_band
                         },
                         (waveform_seconds * 1000.).round() as u32,
-                        s.view.gain_db
+                        s.view.gain_db,
                     ),
                     WARN,
                 )
@@ -295,9 +301,10 @@ pub fn plots(ui: &mut Ui, area: Rect, s: &Settings, data: &Dashboard<'_>) -> Plo
                 result.stereo = viewport;
                 (
                     "Stereo",
-                    levels
-                        .and_then(|l| l.correlation)
-                        .map_or_else(|| "Corr —".into(), |c| format!("Corr {c:+.3}")),
+                    levels.and_then(|l| l.correlation).map_or_else(
+                        || format!("{} —", t.corr_label),
+                        |c| format!("{} {c:+.3}", t.corr_label),
+                    ),
                     MINT,
                 )
             }
@@ -306,9 +313,9 @@ pub fn plots(ui: &mut Ui, area: Rect, s: &Settings, data: &Dashboard<'_>) -> Plo
                 (
                     "Scope",
                     if levels.is_some_and(|l| l.triggered) {
-                        "Triggered"
+                        t.triggered
                     } else {
-                        "Waiting"
+                        t.waiting
                     }
                     .into(),
                     Color32::LIGHT_BLUE,
@@ -316,7 +323,7 @@ pub fn plots(ui: &mut Ui, area: Rect, s: &Settings, data: &Dashboard<'_>) -> Plo
             }
             Levels => {
                 result.levels = viewport;
-                ("Levels", "dBFS   dBTP   LUFS   VU".into(), WARN)
+                (t.levels, "dBFS   dBTP   LUFS   VU".into(), WARN)
             }
         };
         text(p, r, name, &detail, color);
@@ -346,7 +353,8 @@ pub fn plots(ui: &mut Ui, area: Rect, s: &Settings, data: &Dashboard<'_>) -> Plo
                     let hz = k as f32 * rate as f32 / f.header.fft_size as f32;
                     p.vline(pos.x, rect.y_range(), Stroke::new(1., MUTED));
                     hover.on_hover_text(format!(
-                        "{hz:.2} Hz   ·   Bin {k}\nRaw  {raw:.2} dBFS\nSmoothed  {smoothed:.2} dBFS"
+                        "{hz:.2} Hz   ·   Bin {k}\n{}  {raw:.2} dBFS\n{}  {smoothed:.2} dBFS",
+                        t.raw_label, t.smoothed_label
                     ));
                 }
             } else if meter == History && rate > 0 {
@@ -356,7 +364,7 @@ pub fn plots(ui: &mut Ui, area: Rect, s: &Settings, data: &Dashboard<'_>) -> Plo
                     (x - 1.) * history
                 ));
             } else if meter == Levels {
-                hover.on_hover_text("Peak and RMS in dBFS · TP in dBTP · M/S/I in LUFS\nRange −60 to +6, VU range −24 to +6");
+                hover.on_hover_text(t.levels_hint);
             }
         }
     }
