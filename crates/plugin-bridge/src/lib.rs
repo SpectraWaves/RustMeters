@@ -3,5 +3,6 @@
 mod bridge;
 #[cfg(feature = "recording")]
 mod recording;
+mod server;
 
 pub use bridge::{Bridge, CAPACITY, Transfer};

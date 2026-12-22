@@ -8,3 +8,4 @@ name="audio-meter-linux-$(uname -m)"
 install -m755 "$bin" "dist/$name"
 tar --owner=0 --group=0 --mode=0755 -C dist -czf "dist/$name.tar.gz" "$name"
 echo "Built dist/$name.tar.gz"
+bash scripts/build-vst3.sh

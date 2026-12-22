@@ -2,8 +2,8 @@ use crate::{
     Action, Controls, Dashboard, RepositionTarget,
     chrome::{
         paint_dropdown_arrow, paint_gear_icon, paint_grip, paint_hamburger_icon, paint_minimize,
-        paint_pause_icon, paint_pin_icon, paint_preset_icon, paint_record_dot,
-        paint_reposition_icon, toolbar_icon_btn, toolbar_text_btn,
+        paint_pause_icon, paint_preset_icon, paint_record_dot, paint_reposition_icon,
+        toolbar_icon_btn, toolbar_text_btn,
     },
     i18n::Strings,
     theme::ThemePalette,
@@ -180,6 +180,18 @@ impl Controls {
                                 .on_hover_text(t.drag_move);
                             if grip_resp.drag_started_by(egui::PointerButton::Primary) {
                                 *action = Some(Action::Drag);
+                            }
+
+                            let pinned = s.is_pinned();
+                            if toolbar_text_btn(ui, t.lock_on_top, pinned, pal)
+                                .on_hover_text(if pinned {
+                                    t.lock_on_top_hint_pinned
+                                } else {
+                                    t.lock_on_top_hint_unpinned
+                                })
+                                .clicked()
+                            {
+                                *s.pinned() = !pinned;
                             }
 
                             // 3. Quit button
@@ -385,20 +397,6 @@ impl Controls {
                                         },
                                     );
                                 });
-                            }
-
-                            // 7. Pin Always-on-Top button
-                            if toolbar_icon_btn(
-                                ui,
-                                vec2(22.0, 22.0),
-                                s.strip_pin,
-                                pal,
-                                |p, r, fg| paint_pin_icon(p, r, fg, s.strip_pin),
-                            )
-                            .on_hover_text(t.always_on_top_hint)
-                            .clicked()
-                            {
-                                s.strip_pin = !s.strip_pin;
                             }
 
                             // 8. Live Audio Capture Toggle dot (●)

@@ -21,12 +21,14 @@ pub(super) enum Tab {
     Modules,
     Audio,
     Appearance,
+    History,
 }
 fn tab_label(t: &Strings, tab: Tab) -> &'static str {
     match tab {
         Tab::Modules => t.tab_modules,
         Tab::Audio => t.tab_audio,
         Tab::Appearance => t.tab_appearance,
+        Tab::History => t.tab_history,
     }
 }
 
@@ -129,7 +131,7 @@ impl Controls {
         tabs.set_clip_rect(nav);
         tabs.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 6.;
-            for tab in [Tab::Modules, Tab::Audio, Tab::Appearance] {
+            for tab in [Tab::Modules, Tab::Audio, Tab::Appearance, Tab::History] {
                 if footer_btn(ui, tab_label(t, tab), self.drawer_tab == tab, pal).clicked() {
                     self.drawer_tab = tab;
                     self.show_help = false;
@@ -185,18 +187,18 @@ impl Controls {
                                 ui.allocate_ui(vec2(240., 0.), |ui| self.modules_card(ui, s, pal));
                                 if inline {
                                     ui.allocate_ui(vec2(ui.available_width() - 244., 0.), |ui| {
-                                        self.waveform_card(ui, s, pal)
+                                        self.wave_cards(ui, s, pal)
                                     });
                                     self.loudness_card(ui, s, data, pal, action);
                                     meters.clear();
                                 } else {
-                                    self.waveform_card(ui, s, pal);
+                                    self.wave_cards(ui, s, pal);
                                 }
                             });
                         } else {
                             self.modules_card(ui, s, pal);
                             if wave {
-                                self.waveform_card(ui, s, pal);
+                                self.wave_cards(ui, s, pal);
                             }
                         }
                         let cols = (((ui.available_width() + 12.) / 285.) as usize).clamp(1, 4);
@@ -209,6 +211,9 @@ impl Controls {
                                         }
                                         ModuleKind::Loudness => {
                                             self.loudness_card(ui, s, data, pal, action);
+                                        }
+                                        ModuleKind::DigitalCymatics => {
+                                            self.cymatics_card(ui, s, pal);
                                         }
                                         ModuleKind::Spectrum => {
                                             self.spectrum_card(ui, s, pal);
@@ -231,6 +236,7 @@ impl Controls {
                         }
                     }
                     Tab::Audio => self.audio_source_card(ui, s, data, pal, action),
+                    Tab::History => self.histories.panel(ui),
                     Tab::Appearance => {
                         self.language_card(ui, s, pal);
                         ui.add_space(6.0);
@@ -352,18 +358,30 @@ impl Controls {
         });
     }
 
-    fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+    fn wave_cards(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
         let t = Strings::for_settings(s);
-        let title = match (
-            s.modules.is_enabled(ModuleKind::Waveform),
-            s.modules.is_enabled(ModuleKind::WaveTerrain),
-        ) {
-            (true, true) => format!("{} · {}", t.waveform, t.wave_terrain),
-            (_, true) => t.wave_terrain.to_owned(),
-            _ => t.waveform.to_owned(),
-        };
         ui.vertical(|ui| {
-            section_title(ui, &title, pal);
+            if s.modules.is_enabled(ModuleKind::Waveform) {
+                ui.push_id("waveform", |ui| self.waveform_card(ui, s, pal, t.waveform));
+            }
+            if s.modules.is_enabled(ModuleKind::WaveTerrain) {
+                let mut local = s.terrain_settings();
+                ui.push_id("terrain", |ui| {
+                    self.waveform_card(ui, &mut local, pal, t.wave_terrain)
+                });
+                s.terrain.channel = local.analysis.channel;
+                s.terrain.options = local.waveform;
+                s.terrain.color_mode = local.view.color_mode;
+                s.terrain.ms = local.strip_ms;
+                s.terrain.gain_db = local.strip_gain_db;
+            }
+        });
+    }
+
+    fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette, title: &str) {
+        let t = Strings::for_settings(s);
+        ui.vertical(|ui| {
+            section_title(ui, title, pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -573,6 +591,40 @@ impl Controls {
         });
     }
 
+    fn cymatics_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
+        ui.vertical(|ui| {
+            section_title(ui, t.digital_cymatics, pal);
+            card_frame(pal).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal_wrapped(|ui| {
+                    muted_label(ui, &format!("{}:", t.source_label), pal);
+                    for ch in [Channel::Left, Channel::Right, Channel::Mid, Channel::Side] {
+                        if pill(ui, s.cymatics.channel == ch, t.channel_label(ch), pal).clicked() {
+                            s.cymatics.channel = ch;
+                        }
+                    }
+                });
+                ui.add(
+                    egui::Slider::new(&mut s.cymatics.gain_db, -24.0..=36.0)
+                        .text(t.gain)
+                        .suffix(" dB"),
+                );
+                ui.add(egui::Slider::new(&mut s.cymatics.complexity, 2..=16).text(t.complexity));
+                ui.add(
+                    egui::Slider::new(&mut s.cymatics.response_ms, 20.0..=1000.0)
+                        .text(t.response)
+                        .suffix(" ms"),
+                );
+                ui.add(
+                    egui::Slider::new(&mut s.cymatics.node_width, 0.03..=0.4)
+                        .text(t.line_width)
+                        .max_decimals(2),
+                );
+            });
+        });
+    }
+
     fn spectrum_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
         let t = Strings::for_settings(s);
         ui.vertical(|ui| {
@@ -621,6 +673,15 @@ impl Controls {
                     muted_label(ui, &format!("{}:", t.peak_hold), pal);
                     toggle_switch(ui, &mut s.view.peak_hold, true, pal);
                 });
+                muted_label(
+                    ui,
+                    &format!(
+                        "{} + {}",
+                        t.channel_label(Channel::Mid),
+                        t.channel_label(Channel::Side)
+                    ),
+                    pal,
+                );
             });
         });
     }
@@ -1059,7 +1120,7 @@ impl Controls {
         if !self.show_licenses {
             return;
         }
-        let response=egui::Modal::new(egui::Id::unique("about_application"))
+        let response = egui::Modal::new(egui::Id::unique("about_application"))
             .frame(card_frame(pal))
             .show(ctx,|ui|{
                 ui.set_width((ctx.content_rect().width()-64.).clamp(120.,520.));

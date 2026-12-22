@@ -501,10 +501,14 @@ impl Session {
         self.worker.reset();
         self.frozen = None;
         gpu.meters.clear();
+        self.controls.histories.clear_all();
     }
 
     pub fn start(&mut self, source: Source, gpu: &mut Gpu) {
-        self.reset(gpu);
+        self.worker.reset();
+        self.frozen = None;
+        gpu.meters.clear();
+        self.controls.histories.select(&source);
         self.active = true;
         self.controls.source = source.clone();
         self.capture.start(source);
@@ -776,8 +780,13 @@ impl Session {
         let dsp = self.worker.metrics();
         let prev = self.settings;
         let prev_view = prev.display_for_dpi(self.display.effective_scale);
+        self.controls.histories.select(&self.controls.source);
         self.worker.drain_columns(|column| {
-            if live && self.frozen.is_none() && column.header.epoch == status.epoch {
+            if live
+                && self.frozen.is_none()
+                && column.header.epoch == status.epoch
+                && self.controls.histories.record_column(column)
+            {
                 gpu.meters
                     .push_column(&gpu.device, &gpu.queue, &prev_view, column);
             }
@@ -797,6 +806,7 @@ impl Session {
             .latest()
             .filter(|f| live && f.header.epoch == status.epoch && !audio.stale);
         let snapshot = self.frozen.as_ref().or(current);
+        self.controls.histories.ingest(snapshot);
         let monitors: Vec<MonitorChoice> = window
             .available_monitors()
             .enumerate()
@@ -872,8 +882,30 @@ impl Session {
         clamp_vp(&mut plots.scope);
         clamp_vp(&mut plots.levels);
         let display_view = self.settings.display_for_dpi(self.display.effective_scale);
-        gpu.meters
-            .prepare(&gpu.device, &gpu.queue, &display_view, &plots, snapshot);
+        if let Some(columns) = self.controls.histories.replay() {
+            gpu.meters.clear_spectrogram();
+            for column in columns {
+                gpu.meters
+                    .push_column(&gpu.device, &gpu.queue, &display_view, &column);
+            }
+        }
+        use app_config::ModuleKind as M;
+        let module_snapshots = [
+            M::Spectrum,
+            M::Spectrogram,
+            M::Waveform,
+            M::Stereometer,
+            M::Oscilloscope,
+            M::Loudness,
+        ]
+        .map(|m| self.controls.histories.frame(m, snapshot));
+        gpu.meters.prepare_modules(
+            &gpu.device,
+            &gpu.queue,
+            &display_view,
+            &plots,
+            module_snapshots,
+        );
         let clear_rgb = if self.settings.floating {
             self.settings.theme.meter_colors().1
         } else {

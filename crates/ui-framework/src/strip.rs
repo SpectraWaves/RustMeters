@@ -625,6 +625,12 @@ impl Controls {
         }
 
         for &(kind, rect) in &module_rects {
+            let module_data = Dashboard {
+                snapshot: self.histories.frame(kind, data.snapshot),
+                frozen: data.frozen || self.histories.paused(kind),
+                ..*data
+            };
+            let data = &module_data;
             // The window drag must never compete with a divider.
             let mut body = rect;
             let margin = 7.0_f32.min(rect.width() * 0.5);
@@ -637,9 +643,55 @@ impl Controls {
             if rect.width() < 8.0 || rect.height() < 8.0 {
                 continue;
             }
+            let timecode = |ui: &Ui, enabled: bool| {
+                if enabled {
+                    let secs = data.snapshot.map_or(0.0, |f| {
+                        if f.header.sample_rate > 0 {
+                            f.header.latest_sample as f64 / f.header.sample_rate as f64
+                        } else {
+                            0.0
+                        }
+                    });
+                    let mins = (secs / 60.0).floor() as u64;
+                    let rem = secs - mins as f64 * 60.0;
+                    let tc = format!("{mins:02}:{rem:05.2}  ·  {}Hz", rate);
+                    let p = ui.painter_at(rect);
+                    let badge = Rect::from_min_size(
+                        pos2(rect.left() + 6.0, rect.bottom() - 22.0),
+                        vec2(150.0, 17.0),
+                    );
+                    p.rect_filled(badge, CornerRadius::same(1), pal.toolbar_bg);
+                    mono_text(
+                        &p,
+                        badge.center(),
+                        Align2::CENTER_CENTER,
+                        tc,
+                        10.0,
+                        pal.text,
+                    );
+                }
+            };
             match kind {
+                ModuleKind::DigitalCymatics => {
+                    self.cymatics.paint(ui, rect, data.snapshot, s);
+                    if ui
+                        .interact(body, ui.scope_id().with("cymatics_drag"), Sense::drag())
+                        .drag_started()
+                    {
+                        *action = Some(Action::Drag);
+                    }
+                }
                 ModuleKind::WaveTerrain => {
-                    self.terrain.paint(ui, rect, data.snapshot, s);
+                    let terrain = s.terrain_settings();
+                    if self.histories.paused(kind) {
+                        self.terrain.replay_if_needed(
+                            self.histories.selected_frames(kind),
+                            data.snapshot,
+                            &terrain,
+                        );
+                    }
+                    self.terrain.paint(ui, rect, data.snapshot, &terrain);
+                    timecode(ui, terrain.waveform.timecode_overlay);
                     if ui
                         .interact(body, ui.scope_id().with("terrain_drag"), Sense::drag())
                         .drag_started()
@@ -653,32 +705,7 @@ impl Controls {
                     if drag.drag_started_by(egui::PointerButton::Primary) {
                         *action = Some(Action::Drag);
                     }
-                    if s.waveform.timecode_overlay {
-                        let secs = data.snapshot.map_or(0.0, |f| {
-                            if f.header.sample_rate > 0 {
-                                f.header.latest_sample as f64 / f.header.sample_rate as f64
-                            } else {
-                                0.0
-                            }
-                        });
-                        let mins = (secs / 60.0).floor() as u64;
-                        let rem = secs - mins as f64 * 60.0;
-                        let tc = format!("{mins:02}:{rem:05.2}  ·  {}Hz", rate);
-                        let p = ui.painter_at(rect);
-                        let badge = Rect::from_min_size(
-                            pos2(rect.left() + 6.0, rect.bottom() - 22.0),
-                            vec2(150.0, 17.0),
-                        );
-                        p.rect_filled(badge, CornerRadius::same(1), pal.toolbar_bg);
-                        mono_text(
-                            &p,
-                            badge.center(),
-                            Align2::CENTER_CENTER,
-                            tc,
-                            10.0,
-                            pal.text,
-                        );
-                    }
+                    timecode(ui, s.waveform.timecode_overlay);
                 }
                 ModuleKind::Loudness => {
                     draw_loudness_module(ui, rect, s, data, pal, &mut self.peak_hold_db, expanded);
@@ -693,29 +720,56 @@ impl Controls {
                     if hover.drag_started_by(egui::PointerButton::Primary) {
                         *action = Some(Action::Drag);
                     }
-                    if let (Some(pos), Some(f)) = (hover.hover_pos(), data.snapshot)
-                        && rate > 0
-                        && !f.smoothed_db.is_empty()
-                    {
-                        let x = ((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
-                        let hz = s.view.frequency_hz(x, rate);
-                        let k = (hz * f.header.fft_size as f32 / rate as f32).round() as usize;
-                        let k = k.max(usize::from(s.view.scale == Scale::Log));
-                        if let Some(db) = f.smoothed_db.get(k) {
-                            let p = ui.painter_at(rect);
-                            p.vline(
-                                pos.x,
-                                rect.y_range(),
-                                Stroke::new(1.0, pal.muted.gamma_multiply(0.6)),
-                            );
-                            mono_text(
-                                &p,
-                                pos2(rect.right() - 6.0, rect.top() + 10.0),
-                                Align2::RIGHT_CENTER,
-                                format!("{} · {hz:.0}Hz {db:.1}dB", crate::piano::note_name(hz)),
-                                9.5,
-                                pal.accent,
-                            );
+                    if let Some(f) = data.snapshot {
+                        let bins = if f.mid_db.is_empty() {
+                            &f.smoothed_db
+                        } else {
+                            &f.mid_db
+                        };
+                        if rate > 0 && f.header.fft_size > 0 && !f.header.silent {
+                            let resolution = rate as f32 / f.header.fft_size as f32;
+                            let peak = bins
+                                .iter()
+                                .enumerate()
+                                .filter(|(k, db)| {
+                                    (20.0..=250.0).contains(&(*k as f32 * resolution))
+                                        && db.is_finite()
+                                        && **db > -72.
+                                })
+                                .max_by(|a, b| a.1.total_cmp(b.1));
+                            if let Some((k, db)) = peak {
+                                let hz = k as f32 * resolution;
+                                let x = match s.view.scale {
+                                    Scale::Log => {
+                                        (hz / 20.).ln() / ((rate as f32 * 0.5) / 20.).ln()
+                                    }
+                                    Scale::Linear => hz / (rate as f32 * 0.5),
+                                };
+                                let x = rect.left() + x.clamp(0., 1.) * rect.width();
+                                let p = ui.painter_at(rect);
+                                p.vline(
+                                    x,
+                                    rect.y_range(),
+                                    Stroke::new(1., pal.muted.gamma_multiply(0.6)),
+                                );
+                                mono_text(
+                                    &p,
+                                    pos2(
+                                        x.clamp(
+                                            rect.left() + 75.,
+                                            (rect.right() - 75.).max(rect.left() + 75.),
+                                        ),
+                                        rect.top() + 10.,
+                                    ),
+                                    Align2::CENTER_CENTER,
+                                    format!(
+                                        "{} · {hz:.0}Hz {db:.1}dB",
+                                        crate::piano::note_name(hz)
+                                    ),
+                                    9.5,
+                                    pal.accent,
+                                );
+                            }
                         }
                     }
                 }

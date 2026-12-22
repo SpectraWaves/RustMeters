@@ -1,5 +1,7 @@
 mod chrome;
+mod cymatics;
 mod drawer;
+mod history;
 mod i18n;
 mod layout;
 mod piano;
@@ -85,10 +87,12 @@ pub enum Action {
 }
 
 pub struct Controls {
+    pub histories: history::Histories,
     divider: strip::Divider,
     toolbar_until: Option<f64>,
     drawer_tab: drawer::Tab,
     terrain: terrain::Terrain,
+    cymatics: cymatics::Cymatics,
     pub source: Source,
     pub settings_open: bool,
     preset: String,
@@ -105,6 +109,8 @@ impl Default for Controls {
             toolbar_until: None,
             drawer_tab: Default::default(),
             terrain: Default::default(),
+            cymatics: Default::default(),
+            histories: Default::default(),
             source: Source::default_os_audio(),
             settings_open: false,
             preset: String::new(),
@@ -369,7 +375,11 @@ impl Controls {
             .resizable(true)
             .vscroll(true)
             .max_height((ui.ctx().content_rect().height() - 110.).max(140.))
-            .show(ui.ctx(), |ui| settings::show(ui, s));
+            .show(ui.ctx(), |ui| {
+                settings::show(ui, s);
+                ui.separator();
+                self.histories.panel(ui);
+            });
         egui::Window::new(t.diagnostics)
             .open(&mut s.diagnostics)
             .default_pos(egui::pos2(24., 66.))

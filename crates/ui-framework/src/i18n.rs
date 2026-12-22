@@ -60,6 +60,7 @@ pub(crate) struct Strings {
     pub tab_modules: &'static str,
     pub tab_audio: &'static str,
     pub tab_appearance: &'static str,
+    pub tab_history: &'static str,
     pub footer_error: &'static str,
     pub footer_paused: &'static str,
     pub footer_wait: &'static str,
@@ -150,7 +151,9 @@ pub(crate) struct Strings {
     pub floating_no_reserve: &'static str,
     pub reserve_requires: &'static str,
     pub switch_monitor: &'static str,
-    pub always_on_top_hint: &'static str,
+    pub lock_on_top: &'static str,
+    pub lock_on_top_hint_pinned: &'static str,
+    pub lock_on_top_hint_unpinned: &'static str,
     pub capture_active_hint: &'static str,
     pub capture_stopped_hint: &'static str,
     pub resume_meters_hint: &'static str,
@@ -179,6 +182,11 @@ pub(crate) struct Strings {
     pub smoothed_label: &'static str,
     pub levels_hint: &'static str,
     pub corr_label: &'static str,
+    pub digital_cymatics: &'static str,
+    pub gain: &'static str,
+    pub complexity: &'static str,
+    pub response: &'static str,
+    pub line_width: &'static str,
 }
 
 const EN: Strings = Strings {
@@ -237,6 +245,7 @@ const EN: Strings = Strings {
     tab_modules: "Modules",
     tab_audio: "Audio",
     tab_appearance: "Appearance",
+    tab_history: "History",
     footer_error: "ERROR",
     footer_paused: "PAUSED",
     footer_wait: "WAIT",
@@ -278,7 +287,7 @@ const EN: Strings = Strings {
     modules_card_title: "Enable/Disable Modules",
     theme: "Theme",
     color_map: "Color Map",
-    color_map_hint: "Apply to Waveform, Wave Terrain and Spectrogram",
+    color_map_hint: "Apply to Waveform, Spectrogram and Terrain in Color Map mode",
     audio_source: "Audio Source",
     default_output: "Default Output (All OS Audio)",
     default_input: "Default Input",
@@ -327,7 +336,9 @@ const EN: Strings = Strings {
     floating_no_reserve: "Floating (no reserved space)",
     reserve_requires: "Screen reservation requires Windows or Hyprland.",
     switch_monitor: "SWITCH MONITOR",
-    always_on_top_hint: "Always on top (P)",
+    lock_on_top: "Lock on top",
+    lock_on_top_hint_pinned: "Floating above other windows · Click to release (P)",
+    lock_on_top_hint_unpinned: "Keep above other windows while dragging freely (P)",
     capture_active_hint: "Audio capture active · Click to stop (Space)",
     capture_stopped_hint: "Audio capture stopped · Click to start (Space)",
     resume_meters_hint: "Resume meters (F)",
@@ -356,6 +367,11 @@ const EN: Strings = Strings {
     smoothed_label: "Smoothed",
     levels_hint: "Peak and RMS in dBFS · TP in dBTP · M/S/I in LUFS\nRange −60 to +6, VU range −24 to +6",
     corr_label: "Corr",
+    digital_cymatics: "Digital Cymatics",
+    gain: "Gain",
+    complexity: "Complexity",
+    response: "Response",
+    line_width: "Line width",
 };
 
 const ID: Strings = Strings {
@@ -414,6 +430,7 @@ const ID: Strings = Strings {
     tab_modules: "Modul",
     tab_audio: "Audio",
     tab_appearance: "Tampilan",
+    tab_history: "Riwayat",
     footer_error: "GALAT",
     footer_paused: "DIJEDA",
     footer_wait: "MENUNGGU",
@@ -455,7 +472,7 @@ const ID: Strings = Strings {
     modules_card_title: "Aktifkan/Nonaktifkan Modul",
     theme: "Tema",
     color_map: "Peta Warna",
-    color_map_hint: "Terapkan ke Bentuk Gelombang, Medan Gelombang, dan Spektrogram",
+    color_map_hint: "Terapkan ke Bentuk Gelombang, Spektrogram, dan Terrain dalam mode Peta Warna",
     audio_source: "Sumber Audio",
     default_output: "Output Default (Semua Audio OS)",
     default_input: "Input Default",
@@ -504,7 +521,9 @@ const ID: Strings = Strings {
     floating_no_reserve: "Mengambang (tanpa ruang cadangan)",
     reserve_requires: "Pencadangan layar memerlukan Windows atau Hyprland.",
     switch_monitor: "GANTI MONITOR",
-    always_on_top_hint: "Selalu di atas (P)",
+    lock_on_top: "Kunci di atas",
+    lock_on_top_hint_pinned: "Mengambang di atas jendela lain · Klik untuk melepas (P)",
+    lock_on_top_hint_unpinned: "Tetap di atas jendela lain saat menyeret bebas (P)",
     capture_active_hint: "Penangkapan audio aktif · Klik untuk berhenti (Spasi)",
     capture_stopped_hint: "Penangkapan audio berhenti · Klik untuk mulai (Spasi)",
     resume_meters_hint: "Lanjutkan meter (F)",
@@ -533,6 +552,11 @@ const ID: Strings = Strings {
     smoothed_label: "Dihaluskan",
     levels_hint: "Puncak dan RMS dalam dBFS · TP dalam dBTP · M/S/I dalam LUFS\nRentang −60 sampai +6, rentang VU −24 sampai +6",
     corr_label: "Korel",
+    digital_cymatics: "Simatika Digital",
+    gain: "Gain",
+    complexity: "Kompleksitas",
+    response: "Respons",
+    line_width: "Lebar garis",
 };
 
 impl Strings {
@@ -555,6 +579,7 @@ impl Strings {
                 ModuleKind::Spectrum => "Spektrum",
                 ModuleKind::Loudness => "Loudness",
                 ModuleKind::WaveTerrain => "Medan gelombang",
+                ModuleKind::DigitalCymatics => "Simatika Digital",
             },
         }
     }

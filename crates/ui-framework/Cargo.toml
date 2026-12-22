@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+dsp-core.workspace = true
 analysis-engine.workspace = true
 render-engine.workspace = true
 audio-capture.workspace = true

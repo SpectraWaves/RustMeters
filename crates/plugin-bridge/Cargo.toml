@@ -13,3 +13,6 @@ hound = { version = "3.5.1", optional = true }
 [features]
 recording = ["dep:hound"]
 
+[dev-dependencies]
+audio-capture.workspace = true
+

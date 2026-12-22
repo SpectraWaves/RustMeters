@@ -220,13 +220,36 @@ impl AudioSourceProvider for DawBridgeProvider {
             )
             .with_channels(2),
         ]
+        .into_iter()
+        .chain(audio_ipc::discovery::instances().into_iter().map(|i| {
+            Device::new(
+                format!("VST3 · {}", i.id),
+                Source::Vst3 {
+                    port: i.port,
+                    id: i.id,
+                    sample_rate: i.sample_rate,
+                },
+            )
+            .with_channels(2)
+        }))
+        .collect()
     }
 
     fn supports(&self, source: &Source) -> bool {
-        matches!(source, Source::DawBridge { .. })
+        matches!(source, Source::DawBridge { .. } | Source::Vst3 { .. })
     }
 
     fn open(&self, source: Source, session: Session) -> Result<(Backend, StreamInfo)> {
+        if let Source::Vst3 {
+            port,
+            id,
+            sample_rate,
+        } = source
+        {
+            return Backend::worker("vst3-instance", move |ready, stop| {
+                crate::daw_bridge::connect_instance(port, &id, sample_rate, session, ready, stop)
+            });
+        }
         let Source::DawBridge { port } = source else {
             return Err("Invalid source for DAW bridge".into());
         };

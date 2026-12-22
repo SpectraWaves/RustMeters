@@ -22,6 +22,9 @@ pub struct Settings {
     pub strip_ms: u32,
     pub strip_gain_db: f32,
     pub strip_pin: bool,
+    // Accept profiles saved by the earlier position-lock toolbar.
+    #[serde(skip_serializing)]
+    pub strip_position_locked: bool,
     pub dock_configured: bool,
     pub reserve_screen: bool,
     pub dock_bottom: bool,
@@ -31,6 +34,8 @@ pub struct Settings {
     pub theme: ThemeName,
     pub modules: ModulesConfig,
     pub waveform: WaveformOptions,
+    pub terrain: TerrainOptions,
+    pub cymatics: CymaticsOptions,
     pub routing: ChannelRoutingConfig,
     pub access_mode: SourceAccessMode,
     pub dpi_mode: DpiMode,
@@ -95,10 +100,11 @@ pub enum ModuleKind {
     Spectrum,
     Loudness,
     WaveTerrain,
+    DigitalCymatics,
 }
 
 impl ModuleKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Oscilloscope,
         Self::Stereometer,
         Self::Spectrogram,
@@ -107,6 +113,7 @@ impl ModuleKind {
         Self::Spectrum,
         Self::Loudness,
         Self::WaveTerrain,
+        Self::DigitalCymatics,
     ];
 
     pub fn index(self) -> usize {
@@ -119,6 +126,7 @@ impl ModuleKind {
             Self::Spectrum => 5,
             Self::Loudness => 6,
             Self::WaveTerrain => 7,
+            Self::DigitalCymatics => 8,
         }
     }
 
@@ -132,12 +140,14 @@ impl ModuleKind {
             Self::Spectrum => "Spectrum",
             Self::Loudness => "Loudness",
             Self::WaveTerrain => "Wave Terrain",
+            Self::DigitalCymatics => "Digital Cymatics",
         }
     }
 
     pub fn default_weight(self) -> f32 {
         match self {
             Self::Waveform | Self::WaveTerrain => 4.2,
+            Self::DigitalCymatics => 2.6,
             Self::Spectrum => 2.6,
             Self::Spectrogram => 2.6,
             Self::Oscilloscope => 1.5,
@@ -152,22 +162,23 @@ impl ModuleKind {
 #[serde(default, deny_unknown_fields)]
 pub struct ModulesConfig {
     #[serde(deserialize_with = "read_order")]
-    pub order: [ModuleKind; 8],
+    pub order: [ModuleKind; 9],
     #[serde(deserialize_with = "read_enabled")]
-    pub enabled: [bool; 8],
+    pub enabled: [bool; 9],
     #[serde(deserialize_with = "read_scale")]
-    pub scale: [f32; 8],
+    pub scale: [f32; 9],
 }
 
 impl Default for ModulesConfig {
     fn default() -> Self {
-        let mut enabled = [false; 8];
+        let mut enabled = [false; 9];
         enabled[ModuleKind::Waveform.index()] = true;
         enabled[ModuleKind::Loudness.index()] = true;
         Self {
             order: [
                 ModuleKind::Waveform,
                 ModuleKind::WaveTerrain,
+                ModuleKind::DigitalCymatics,
                 ModuleKind::Spectrum,
                 ModuleKind::Spectrogram,
                 ModuleKind::Oscilloscope,
@@ -176,7 +187,7 @@ impl Default for ModulesConfig {
                 ModuleKind::Loudness,
             ],
             enabled,
-            scale: [1.0; 8],
+            scale: [1.0; 9],
         }
     }
 }
@@ -406,6 +417,50 @@ pub struct WaveformOptions {
     pub timecode_overlay: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TerrainOptions {
+    pub channel: analysis_engine::Channel,
+    pub color_mode: WaveformColorMode,
+    pub options: WaveformOptions,
+    pub ms: u32,
+    pub gain_db: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CymaticsOptions {
+    pub channel: analysis_engine::Channel,
+    pub gain_db: f32,
+    pub complexity: u32,
+    pub response_ms: f32,
+    pub node_width: f32,
+}
+
+impl Default for CymaticsOptions {
+    fn default() -> Self {
+        Self {
+            channel: analysis_engine::Channel::Mid,
+            gain_db: 12.,
+            complexity: 8,
+            response_ms: 180.,
+            node_width: 0.12,
+        }
+    }
+}
+
+impl Default for TerrainOptions {
+    fn default() -> Self {
+        Self {
+            channel: analysis_engine::Channel::Mid,
+            color_mode: WaveformColorMode::MultiBand,
+            options: WaveformOptions::default(),
+            ms: 4000,
+            gain_db: 3.,
+        }
+    }
+}
+
 impl Default for WaveformOptions {
     fn default() -> Self {
         Self {
@@ -482,6 +537,7 @@ impl Default for Settings {
             strip_ms: 4000,
             strip_gain_db: 3.0,
             strip_pin: true,
+            strip_position_locked: false,
             dock_configured: false,
             reserve_screen: false,
             dock_bottom: false,
@@ -490,6 +546,8 @@ impl Default for Settings {
             theme: ThemeName::Direct,
             modules: ModulesConfig::default(),
             waveform: WaveformOptions::default(),
+            terrain: TerrainOptions::default(),
+            cymatics: CymaticsOptions::default(),
             routing: ChannelRoutingConfig::default(),
             access_mode: SourceAccessMode::All,
             dpi_mode: DpiMode::Auto,
@@ -499,7 +557,33 @@ impl Default for Settings {
     }
 }
 
+#[test]
+fn terrain_is_independent_after_reload() {
+    let mut s = Settings::default();
+    s.terrain.channel = analysis_engine::Channel::Side;
+    s.terrain.options.speed = 2.;
+    s.terrain.gain_db = -6.;
+    let terrain = s.terrain_settings();
+    s.analysis.channel = analysis_engine::Channel::Left;
+    s.strip_gain_db = 8.;
+    s.waveform.speed = 0.5;
+    let saved: Settings = toml::from_str(&toml::to_string(&s).unwrap()).unwrap();
+    assert_eq!(saved.effective_strip_ms(), 8000);
+    assert_eq!(saved.strip_gain_db, 8.);
+    assert_eq!(saved.terrain_settings(), terrain);
+    assert_eq!(terrain.effective_strip_ms(), 2000);
+}
+
 impl Settings {
+    pub fn terrain_settings(mut self) -> Self {
+        self.analysis.channel = self.terrain.channel;
+        self.view.color_mode = self.terrain.color_mode;
+        self.waveform = self.terrain.options;
+        self.strip_ms = self.terrain.ms;
+        self.strip_gain_db = self.terrain.gain_db;
+        self
+    }
+
     pub fn effective_strip_ms(self) -> u32 {
         let base = self.strip_ms as f32 / self.waveform.speed.clamp(0.1, 4.0);
         (base.round() as u32).clamp(50, 10_000)
@@ -593,11 +677,24 @@ impl Settings {
         if !self.ui_scale.is_finite() || !(0.5..=4.0).contains(&self.ui_scale) {
             return Err("UI scale must be between 0.5 and 4.0");
         }
+        if !(50..=10000).contains(&self.terrain.ms)
+            || !(-48.0..=48.0).contains(&self.terrain.gain_db)
+            || !(0.1..=4.0).contains(&self.terrain.options.speed)
+        {
+            return Err("invalid terrain settings");
+        }
         if !self.waveform.speed.is_finite() || !(0.1..=4.0).contains(&self.waveform.speed) {
             return Err("invalid waveform speed");
         }
         if self.routing.left >= 32 || self.routing.right >= 32 {
             return Err("invalid channel routing index");
+        }
+        if !(-24.0..=36.0).contains(&self.cymatics.gain_db)
+            || !(2..=16).contains(&self.cymatics.complexity)
+            || !(20.0..=1000.0).contains(&self.cymatics.response_ms)
+            || !(0.03..=0.4).contains(&self.cymatics.node_width)
+        {
+            return Err("invalid cymatics settings");
         }
         self.modules.validate()?;
         self.analysis.validate()?;
@@ -609,32 +706,72 @@ impl Settings {
     }
 }
 
-fn read_order<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[ModuleKind; 8], D::Error> {
+#[test]
+fn cymatics_presets_round_trip_and_old_module_lists_migrate() {
+    let mut s = Settings::default();
+    s.modules.set_enabled(ModuleKind::DigitalCymatics, true);
+    s.cymatics.channel = analysis_engine::Channel::Side;
+    s.cymatics.complexity = 12;
+    let text = toml::to_string(&s).unwrap();
+    assert_eq!(toml::from_str::<Settings>(&text).unwrap(), s);
+    for count in [7, 8] {
+        let mut old = toml::Value::try_from(Settings::default()).unwrap();
+        let modules = old.get_mut("modules").unwrap();
+        for key in ["order", "scale", "enabled"] {
+            let list = modules.get_mut(key).unwrap().as_array_mut().unwrap();
+            if key == "order" {
+                list.retain(|v| {
+                    v.as_str() != Some("DigitalCymatics")
+                        && (count == 8 || v.as_str() != Some("WaveTerrain"))
+                });
+            } else {
+                list.truncate(count);
+            }
+        }
+        let loaded: Settings = old.try_into().unwrap();
+        assert_eq!(loaded.modules.order.len(), 9);
+        assert!(!loaded.modules.is_enabled(ModuleKind::DigitalCymatics));
+        loaded.validate().unwrap();
+    }
+    s.cymatics.gain_db = f32::NAN;
+    assert!(s.validate().is_err());
+}
+
+fn read_order<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[ModuleKind; 9], D::Error> {
     let mut values = Vec::<ModuleKind>::deserialize(d)?;
     if values.len() == 7 {
         values.push(ModuleKind::WaveTerrain);
     }
+    if values.len() == 8 {
+        values.push(ModuleKind::DigitalCymatics);
+    }
     values
         .try_into()
-        .map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
+        .map_err(|_| serde::de::Error::custom("expected 7, 8 or 9 modules"))
 }
 
-fn read_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[f32; 8], D::Error> {
+fn read_scale<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[f32; 9], D::Error> {
     let mut values = Vec::<f32>::deserialize(d)?;
     if values.len() == 7 {
         values.push(1.0);
     }
+    if values.len() == 8 {
+        values.push(1.0);
+    }
     values
         .try_into()
-        .map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
+        .map_err(|_| serde::de::Error::custom("expected 7, 8 or 9 modules"))
 }
 
-fn read_enabled<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[bool; 8], D::Error> {
+fn read_enabled<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[bool; 9], D::Error> {
     let mut values = Vec::<bool>::deserialize(d)?;
     if values.len() == 7 {
         values.push(false);
     }
+    if values.len() == 8 {
+        values.push(false);
+    }
     values
         .try_into()
-        .map_err(|_| serde::de::Error::custom("expected 7 or 8 modules"))
+        .map_err(|_| serde::de::Error::custom("expected 7, 8 or 9 modules"))
 }

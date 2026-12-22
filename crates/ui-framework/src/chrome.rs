@@ -127,33 +127,6 @@ pub fn paint_reposition_icon(p: &Painter, r: Rect, color: Color32) {
     p.add(egui::Shape::convex_polygon(tri, color, Stroke::NONE));
 }
 
-/// Always-on-top diagonal pushpin icon.
-pub fn paint_pin_icon(p: &Painter, r: Rect, color: Color32, active: bool) {
-    let c = r.center();
-    let head = [
-        pos2(c.x - 1.0, c.y - 4.5),
-        pos2(c.x + 4.5, c.y + 1.0),
-        pos2(c.x + 1.2, c.y + 2.8),
-        pos2(c.x - 2.8, c.y - 1.2),
-    ];
-    if active {
-        p.add(egui::Shape::convex_polygon(
-            head.to_vec(),
-            color,
-            Stroke::NONE,
-        ));
-    } else {
-        p.add(egui::Shape::closed_line(
-            head.to_vec(),
-            Stroke::new(1.2, color),
-        ));
-    }
-    p.line_segment(
-        [pos2(c.x - 1.0, c.y + 1.0), pos2(c.x - 5.0, c.y + 5.0)],
-        Stroke::new(1.5, color),
-    );
-}
-
 /// Filled circle live capture indicator/toggle icon.
 pub fn paint_record_dot(p: &Painter, r: Rect, color: Color32, active: bool) {
     if active {
