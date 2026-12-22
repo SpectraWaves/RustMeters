@@ -171,6 +171,18 @@ mod tests {
 }
 
 #[test]
+fn language_defaults_to_english_and_round_trips() {
+    assert_eq!(parse("").unwrap().language, crate::Language::En);
+    let settings = Settings {
+        language: crate::Language::Id,
+        ..Default::default()
+    };
+    let text = toml::to_string(&settings).unwrap();
+    assert!(text.contains("language = \"id\""));
+    assert_eq!(parse(&text).unwrap().language, crate::Language::Id);
+}
+
+#[test]
 fn old_toolbar_default_migrates_and_explicit_pin_persists() {
     assert!(!parse("toolbar_pinned = true").unwrap().toolbar_pinned);
     let mut settings = Settings::default();
