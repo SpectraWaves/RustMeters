@@ -1,4 +1,4 @@
-use crate::{Action, Controls, Dashboard, theme::*};
+use crate::{Action, Controls, Dashboard, i18n::Strings, theme::*};
 use audio_capture::{Source, State};
 use egui::{Button, RichText, Ui, vec2};
 
@@ -6,14 +6,16 @@ impl Controls {
     pub(crate) fn picker(
         &mut self,
         ui: &mut Ui,
+        t: &Strings,
         data: &Dashboard<'_>,
         action: &mut Option<Action>,
     ) {
+        let fallback = t.device_unavailable;
         let name = data
             .devices
             .iter()
             .find(|d| d.source == self.source)
-            .map_or("Device unavailable", |d| d.name.as_str());
+            .map_or(fallback, |d| d.name.as_str());
         let running = data.active && data.status.state != State::Error;
         egui::ComboBox::from_id_salt("endpoint")
             .width(if ui.available_width() > 820. {
@@ -34,7 +36,7 @@ impl Controls {
                     }
                 }
                 ui.separator();
-                if ui.button("Refresh devices").clicked() {
+                if ui.button(t.refresh_devices).clicked() {
                     *action = Some(Action::Refresh);
                     ui.close();
                 }
@@ -42,9 +44,9 @@ impl Controls {
             .response
             .on_hover_text(name);
         let (text, color) = if running {
-            ("Stop", WARN)
+            (t.stop, WARN)
         } else {
-            ("Start", MINT)
+            (t.start, MINT)
         };
         if ui
             .add(
@@ -57,12 +59,7 @@ impl Controls {
         {
             *action = Some(self.toggle(running));
         }
-        if !running
-            && ui
-                .button("Demo")
-                .on_hover_text("Play a synthetic signal inside the meters")
-                .clicked()
-        {
+        if !running && ui.button("Demo").on_hover_text(t.demo_hint).clicked() {
             self.source = Source::Demo;
             *action = Some(Action::Start(Source::Demo));
         }

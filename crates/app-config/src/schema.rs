@@ -40,6 +40,15 @@ pub struct Settings {
     pub access_mode: SourceAccessMode,
     pub dpi_mode: DpiMode,
     pub ui_scale: f32,
+    pub language: Language,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    Id,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -543,6 +552,7 @@ impl Default for Settings {
             access_mode: SourceAccessMode::All,
             dpi_mode: DpiMode::Auto,
             ui_scale: 1.0,
+            language: Language::En,
         }
     }
 }

@@ -2,6 +2,7 @@ mod chrome;
 mod cymatics;
 mod drawer;
 mod history;
+mod i18n;
 mod layout;
 mod piano;
 mod preset_panel;
@@ -140,6 +141,7 @@ impl Controls {
     }
 
     pub fn show(&mut self, ui: &mut Ui, s: &mut Settings, data: &Dashboard<'_>) -> Output {
+        let t = i18n::Strings::for_settings(s);
         let visual_key = (s.theme, s.floating);
         if self.last_visual_key != Some(visual_key) {
             sync_visuals(ui.ctx(), s.theme, s.floating);
@@ -215,7 +217,7 @@ impl Controls {
 
         if s.floating {
             let plots = self.strip(ui, s, data, &mut action);
-            self.show_about(ui.ctx(), palette(s.theme));
+            self.show_about(ui.ctx(), t, palette(s.theme));
             return Output { plots, action };
         }
 
@@ -233,51 +235,49 @@ impl Controls {
                             MINT,
                         );
                     }
-                    ui.label(RichText::new("Audio Meter").strong().size(17.));
+                    ui.label(RichText::new(t.audio_meter).strong().size(17.));
                     ui.separator();
                 }
-                self.picker(ui, data, &mut action);
+                self.picker(ui, t, data, &mut action);
                 ui.add_enabled_ui(data.active, |ui| {
                     if ui
                         .selectable_label(
                             data.frozen,
-                            if data.frozen { "Resume" } else { "Freeze" },
+                            if data.frozen { t.resume } else { t.freeze },
                         )
-                        .on_hover_text("F  ·  Analysis continues")
+                        .on_hover_text(t.freeze_hint)
                         .clicked()
                     {
                         action = Some(Action::Freeze);
                     }
-                    if ui
-                        .button("Reset")
-                        .on_hover_text("R  ·  Reset history and integrated loudness")
-                        .clicked()
-                    {
+                    if ui.button(t.reset).on_hover_text(t.reset_hint).clicked() {
                         action = Some(Action::Reset);
                     }
                 });
                 if wide {
                     ui.separator();
-                    settings::channel(ui, &mut s.analysis.channel);
-                    settings::layout(ui, &mut s.layout);
+                    settings::channel(ui, t, &mut s.analysis.channel);
+                    settings::layout(ui, t, &mut s.layout);
                 }
-                ui.menu_button("Presets", |ui| self.presets(ui, data.presets, &mut action));
+                ui.menu_button(t.presets_menu, |ui| {
+                    self.presets(ui, t, data.presets, &mut action)
+                });
                 if ui
-                    .selectable_label(self.settings_open, "Settings")
+                    .selectable_label(self.settings_open, t.settings)
                     .clicked()
                 {
                     self.settings_open = !self.settings_open;
                 }
                 if ui
                     .button("Mini Bar")
-                    .on_hover_text("Switch to frameless MiniMeters bar  ·  M")
+                    .on_hover_text(t.mini_bar_hint)
                     .clicked()
                 {
                     s.floating = true;
                     self.settings_open = false;
                     s.diagnostics = false;
                 }
-                if wide && ui.selectable_label(s.always_on_top, "Pin").clicked() {
+                if wide && ui.selectable_label(s.always_on_top, t.pin).clicked() {
                     s.always_on_top = !s.always_on_top;
                 }
             });
@@ -286,19 +286,19 @@ impl Controls {
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 let (color, state) = match data.status.state {
-                    State::Error => (WARN, "Error"),
-                    State::Running if data.frozen => (WARN, "Frozen"),
-                    State::Running if data.audio.stale => (WARN, "No packets"),
+                    State::Error => (WARN, t.state_error),
+                    State::Running if data.frozen => (WARN, t.state_frozen),
+                    State::Running if data.audio.stale => (WARN, t.state_no_packets),
                     State::Running
                         if data.audio.last_silent
                             || data.snapshot.is_some_and(|s| s.header.silent) =>
                     {
-                        (MINT, "Silent")
+                        (MINT, t.state_silent)
                     }
-                    State::Running => (MINT, "Live"),
-                    State::Recovering => (WARN, "Recovering"),
-                    State::Starting | State::Reconfiguring => (WARN, "Starting"),
-                    State::Stopped => (MUTED, "Stopped"),
+                    State::Running => (MINT, t.state_live),
+                    State::Recovering => (WARN, t.state_recovering),
+                    State::Starting | State::Reconfiguring => (WARN, t.state_starting),
+                    State::Stopped => (MUTED, t.state_stopped),
                 };
                 ui.colored_label(color, RichText::new(state).strong())
                     .on_hover_text(&data.status.detail);
@@ -320,12 +320,12 @@ impl Controls {
                 let gaps = data.dsp.gaps.max(data.audio.gaps);
                 ui.colored_label(
                     if gaps > 0 { WARN } else { MUTED },
-                    format!("Gaps {gaps}   Dropped {}", data.audio.dropped),
+                    format!("{} {gaps}   {} {}", t.gaps, t.dropped, data.audio.dropped),
                 );
                 if ui
                     .selectable_label(
                         s.diagnostics,
-                        format!("{:.0} FPS   /   Diagnostics", data.fps),
+                        format!("{:.0} FPS   /   {}", data.fps, t.diagnostics),
                     )
                     .clicked()
                 {
@@ -357,7 +357,7 @@ impl Controls {
         let plots = layout::plots(ui, area, s, data);
         if !data.active && data.snapshot.is_none() {
             let pos = area.center();
-            let msg = "Choose a source and press Start, or try Demo";
+            let msg = t.choose_source;
             let box_rect = egui::Rect::from_center_size(pos, vec2(344., 40.));
             ui.painter().rect_filled(box_rect, 6., EDGE);
             ui.painter().text(
@@ -368,7 +368,7 @@ impl Controls {
                 TEXT,
             );
         }
-        egui::Window::new("Settings")
+        egui::Window::new(t.settings)
             .open(&mut self.settings_open)
             .anchor(Align2::RIGHT_TOP, vec2(-12., 54.))
             .default_height(680.)
@@ -380,7 +380,7 @@ impl Controls {
                 ui.separator();
                 self.histories.panel(ui);
             });
-        egui::Window::new("Diagnostics")
+        egui::Window::new(t.diagnostics)
             .open(&mut s.diagnostics)
             .default_pos(egui::pos2(24., 66.))
             .default_width(515.)
@@ -389,7 +389,7 @@ impl Controls {
                 ui.monospace(data.diagnostics);
                 ui.label(&data.status.detail);
             });
-        self.show_about(ui.ctx(), palette(s.theme));
+        self.show_about(ui.ctx(), t, palette(s.theme));
         Output { plots, action }
     }
 }

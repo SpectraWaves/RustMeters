@@ -1,6 +1,7 @@
 use crate::{
     Action, Controls, Dashboard,
     chrome::{grid_pill, paint_link_icon, pill, speed_slider, toggle_switch},
+    i18n::Strings,
     theme::ThemePalette,
 };
 use analysis_engine::{Channel, Window};
@@ -22,12 +23,14 @@ pub(super) enum Tab {
     Appearance,
     History,
 }
-const TABS: [(Tab, &str); 4] = [
-    (Tab::Modules, "Modules"),
-    (Tab::Audio, "Audio"),
-    (Tab::Appearance, "Appearance"),
-    (Tab::History, "History"),
-];
+fn tab_label(t: &Strings, tab: Tab) -> &'static str {
+    match tab {
+        Tab::Modules => t.tab_modules,
+        Tab::Audio => t.tab_audio,
+        Tab::Appearance => t.tab_appearance,
+        Tab::History => t.tab_history,
+    }
+}
 
 fn choices<T: Copy>(
     ui: &mut Ui,
@@ -105,6 +108,7 @@ impl Controls {
         pal: ThemePalette,
         action: &mut Option<Action>,
     ) {
+        let t = Strings::for_settings(s);
         ui.painter().rect_filled(drawer_rect, 0.0, pal.drawer_bg);
         ui.painter().hline(
             drawer_rect.x_range(),
@@ -127,8 +131,8 @@ impl Controls {
         tabs.set_clip_rect(nav);
         tabs.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 6.;
-            for (tab, name) in TABS {
-                if footer_btn(ui, name, self.drawer_tab == tab, pal).clicked() {
+            for tab in [Tab::Modules, Tab::Audio, Tab::Appearance, Tab::History] {
+                if footer_btn(ui, tab_label(t, tab), self.drawer_tab == tab, pal).clicked() {
                     self.drawer_tab = tab;
                     self.show_help = false;
                     self.show_licenses = false;
@@ -157,12 +161,12 @@ impl Controls {
             .show(&mut content_ui, |ui| {
                 // Optional inline Help / Licenses / Diagnostics view
                 if self.show_help {
-                    self.show_help_card(ui, pal);
+                    self.show_help_card(ui, t, pal);
                     ui.add_space(6.0);
                 }
 
                 if s.diagnostics {
-                    self.show_diagnostics_card(ui, data, pal);
+                    self.show_diagnostics_card(ui, t, data, pal);
                     ui.add_space(6.0);
                 }
 
@@ -234,6 +238,8 @@ impl Controls {
                     Tab::Audio => self.audio_source_card(ui, s, data, pal, action),
                     Tab::History => self.histories.panel(ui),
                     Tab::Appearance => {
+                        self.language_card(ui, s, pal);
+                        ui.add_space(6.0);
                         if ui.available_width() >= 880. {
                             ui.columns(2, |cols| {
                                 self.theme_card(&mut cols[0], s, pal);
@@ -243,7 +249,7 @@ impl Controls {
                             self.theme_card(ui, s, pal);
                             self.colormap_card(ui, s, pal);
                         }
-                        self.monitor_card(ui, data, pal, action);
+                        self.monitor_card(ui, s, data, pal, action);
                     }
                 }
             });
@@ -253,14 +259,14 @@ impl Controls {
         footer_ui.horizontal_centered(|ui| {
             // Left side: status + sample rate + FPS selector + Diagnostics
             let (st_col, st_txt) = match data.status.state {
-                State::Error => (pal.clip, "ERROR"),
-                State::Running if data.frozen => (pal.warn, "PAUSED"),
-                State::Running if data.audio.stale => (pal.warn, "WAIT"),
-                State::Running if data.audio.last_silent => (pal.muted, "SILENT"),
-                State::Running => (pal.live, "LIVE"),
-                State::Recovering => (pal.warn, "RETRY"),
-                State::Starting | State::Reconfiguring => (pal.warn, "OPEN"),
-                State::Stopped => (pal.muted, "STOPPED"),
+                State::Error => (pal.clip, t.footer_error),
+                State::Running if data.frozen => (pal.warn, t.footer_paused),
+                State::Running if data.audio.stale => (pal.warn, t.footer_wait),
+                State::Running if data.audio.last_silent => (pal.muted, t.footer_silent),
+                State::Running => (pal.live, t.footer_live),
+                State::Recovering => (pal.warn, t.footer_retry),
+                State::Starting | State::Reconfiguring => (pal.warn, t.footer_open),
+                State::Stopped => (pal.muted, t.footer_stopped),
             };
             ui.label(
                 RichText::new(st_txt)
@@ -301,7 +307,7 @@ impl Controls {
                     }
                 }
                 if pill(ui, s.diagnostics, "Diag", pal)
-                    .on_hover_text("Toggle DSP & GPU diagnostics (D)")
+                    .on_hover_text(t.diag_hint)
                     .clicked()
                 {
                     s.diagnostics = !s.diagnostics;
@@ -314,7 +320,7 @@ impl Controls {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 if footer_btn(
                     ui,
-                    if tight { "Close" } else { "Close Settings" },
+                    if tight { t.close } else { t.close_settings },
                     false,
                     pal,
                 )
@@ -325,7 +331,7 @@ impl Controls {
                     self.show_help = false;
                     self.show_licenses = false;
                 }
-                if footer_btn(ui, "Help", self.show_help, pal).clicked() {
+                if footer_btn(ui, t.help, self.show_help, pal).clicked() {
                     self.show_help = !self.show_help;
                     if self.show_help {
                         self.show_licenses = false;
@@ -334,9 +340,9 @@ impl Controls {
                 if footer_btn(
                     ui,
                     if tight {
-                        "Licenses"
+                        t.licenses_short
                     } else {
-                        "Open Source Licenses"
+                        t.licenses_long
                     },
                     self.show_licenses,
                     pal,
@@ -353,14 +359,15 @@ impl Controls {
     }
 
     fn wave_cards(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
             if s.modules.is_enabled(ModuleKind::Waveform) {
-                ui.push_id("waveform", |ui| self.waveform_card(ui, s, pal, "Waveform"));
+                ui.push_id("waveform", |ui| self.waveform_card(ui, s, pal, t.waveform));
             }
             if s.modules.is_enabled(ModuleKind::WaveTerrain) {
                 let mut local = s.terrain_settings();
                 ui.push_id("terrain", |ui| {
-                    self.waveform_card(ui, &mut local, pal, "Wave Terrain")
+                    self.waveform_card(ui, &mut local, pal, t.wave_terrain)
                 });
                 s.terrain.channel = local.analysis.channel;
                 s.terrain.options = local.waveform;
@@ -372,6 +379,7 @@ impl Controls {
     }
 
     fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette, title: &str) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
             section_title(ui, title, pal);
             ui.add_space(2.0);
@@ -393,53 +401,70 @@ impl Controls {
                         }
                         ui.spacing_mut().item_spacing = vec2(4.0, 5.0);
                         ui.horizontal_wrapped(|ui| {
-                            muted_label(ui, "Channel 1:", pal);
-                            for (ch, lbl) in [
-                                (Channel::Left, "Left"),
-                                (Channel::Right, "Right"),
-                                (Channel::Mid, "Mid"),
-                                (Channel::Side, "Side"),
-                                (Channel::Pan, "Pan"),
+                            muted_label(ui, &format!("{}:", t.channel_1), pal);
+                            for ch in [
+                                Channel::Left,
+                                Channel::Right,
+                                Channel::Mid,
+                                Channel::Side,
+                                Channel::Pan,
                             ] {
-                                if pill(ui, s.analysis.channel == ch, lbl, pal).clicked() {
+                                if pill(ui, s.analysis.channel == ch, t.channel_label(ch), pal)
+                                    .clicked()
+                                {
                                     s.analysis.channel = ch;
                                 }
                             }
                         });
                         ui.horizontal_wrapped(|ui| {
-                            muted_label(ui, "Channel 2:", pal);
-                            for (ch2, lbl) in [
-                                (Channel2::Off, "Off"),
-                                (Channel2::Left, "Left"),
-                                (Channel2::Right, "Right"),
-                                (Channel2::Mid, "Mid"),
-                                (Channel2::Side, "Side"),
-                                (Channel2::Pan, "Pan"),
+                            muted_label(ui, &format!("{}:", t.channel_2), pal);
+                            for ch2 in [
+                                Channel2::Off,
+                                Channel2::Left,
+                                Channel2::Right,
+                                Channel2::Mid,
+                                Channel2::Side,
+                                Channel2::Pan,
                             ] {
-                                if pill(ui, s.waveform.channel_2 == ch2, lbl, pal).clicked() {
+                                if pill(
+                                    ui,
+                                    s.waveform.channel_2 == ch2,
+                                    t.channel_2_label(ch2),
+                                    pal,
+                                )
+                                .clicked()
+                                {
                                     s.waveform.channel_2 = ch2;
                                 }
                             }
                         });
                         ui.horizontal_wrapped(|ui| {
-                            muted_label(ui, "Color Mode:", pal);
-                            for (mode, lbl) in [
-                                (WaveformColorMode::Static, "Static"),
-                                (WaveformColorMode::MultiBand, "Multi-Band"),
-                                (WaveformColorMode::ColorMap, "Color Map"),
+                            muted_label(ui, &format!("{}:", t.color_mode), pal);
+                            for mode in [
+                                WaveformColorMode::Static,
+                                WaveformColorMode::MultiBand,
+                                WaveformColorMode::ColorMap,
                             ] {
-                                if pill(ui, s.view.color_mode == mode, lbl, pal).clicked() {
+                                if pill(
+                                    ui,
+                                    s.view.color_mode == mode,
+                                    t.color_mode_label(mode),
+                                    pal,
+                                )
+                                .clicked()
+                                {
                                     s.view.color_mode = mode;
                                 }
                             }
                         });
                         ui.horizontal_wrapped(|ui| {
-                            muted_label(ui, "History:", pal);
-                            for (hist, lbl) in [
-                                (WaveformHistory::Off, "Off"),
-                                (WaveformHistory::Fast, "Fast"),
-                                (WaveformHistory::Slow, "Slow"),
+                            muted_label(ui, &format!("{}:", t.history), pal);
+                            for hist in [
+                                WaveformHistory::Off,
+                                WaveformHistory::Fast,
+                                WaveformHistory::Slow,
                             ] {
+                                let lbl = t.waveform_history_label(hist);
                                 if pill(ui, s.waveform.history == hist, lbl, pal).clicked() {
                                     s.waveform.history = hist;
                                     match hist {
@@ -468,14 +493,11 @@ impl Controls {
                             ui.painter()
                                 .rect_filled(link_r, CornerRadius::same(2), link_bg);
                             paint_link_icon(ui.painter(), link_r, link_fg);
-                            if link_resp
-                                .on_hover_text("Link waveform scroll speed to history duration")
-                                .clicked()
-                            {
+                            if link_resp.on_hover_text(t.link_speed_hint).clicked() {
                                 s.waveform.sync_speed = !s.waveform.sync_speed;
                             }
-                            muted_label(ui, "Speed:", pal);
-                            speed_slider(ui, &mut s.waveform.speed, 165.0, pal);
+                            muted_label(ui, &format!("{}:", t.speed), pal);
+                            speed_slider(ui, &mut s.waveform.speed, 165.0, t.speed_hint, pal);
                         });
                     });
 
@@ -489,7 +511,7 @@ impl Controls {
                             toggle_switch(ui, &mut s.waveform.loop_mode, true, pal);
                         });
                         ui.horizontal_wrapped(|ui| {
-                            muted_label(ui, "Timecode Overlay:", pal);
+                            muted_label(ui, &format!("{}:", t.timecode_overlay), pal);
                             toggle_switch(ui, &mut s.waveform.timecode_overlay, true, pal);
                         });
                         ui.horizontal_wrapped(|ui| {
@@ -500,7 +522,11 @@ impl Controls {
                                     .suffix(" dB"),
                             );
                         });
-                        muted_label(ui, &format!("Window: {} ms", s.effective_strip_ms()), pal);
+                        muted_label(
+                            ui,
+                            &format!("{}: {} ms", t.window, s.effective_strip_ms()),
+                            pal,
+                        );
                     });
                 });
             });
@@ -515,8 +541,9 @@ impl Controls {
         pal: ThemePalette,
         action: &mut Option<Action>,
     ) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
-            section_title(ui, "Loudness", pal);
+            section_title(ui, t.loudness, pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -525,7 +552,7 @@ impl Controls {
                 ui.spacing_mut().item_spacing = vec2(4.0, 6.0);
                 egui::ComboBox::from_id_salt("loudness_mode_combo")
                     .width(168.0)
-                    .selected_text(s.loudness.label())
+                    .selected_text(t.loudness_label(s.loudness))
                     .show_ui(ui, |ui| {
                         for mode in [
                             Loudness::Momentary,
@@ -533,7 +560,7 @@ impl Controls {
                             Loudness::Integrated,
                             Loudness::TruePeak,
                         ] {
-                            ui.selectable_value(&mut s.loudness, mode, mode.label());
+                            ui.selectable_value(&mut s.loudness, mode, t.loudness_label(mode));
                         }
                     });
                 let fmt =
@@ -554,8 +581,8 @@ impl Controls {
                 } else {
                     muted_label(ui, "M ---  S ---\nI ---  TP ---", pal);
                 }
-                if pill(ui, false, "Reset Loudness", pal)
-                    .on_hover_text("Reset integrated loudness & peak hold (R)")
+                if pill(ui, false, t.reset_loudness, pal)
+                    .on_hover_text(t.reset_loudness_hint)
                     .clicked()
                 {
                     *action = Some(Action::Reset);
@@ -565,37 +592,33 @@ impl Controls {
     }
 
     fn cymatics_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
-            section_title(ui, "Digital Cymatics", pal);
+            section_title(ui, t.digital_cymatics, pal);
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
-                    muted_label(ui, "Source:", pal);
-                    for (ch, name) in [
-                        (Channel::Left, "Left"),
-                        (Channel::Right, "Right"),
-                        (Channel::Mid, "Mid"),
-                        (Channel::Side, "Side"),
-                    ] {
-                        if pill(ui, s.cymatics.channel == ch, name, pal).clicked() {
+                    muted_label(ui, &format!("{}:", t.source_label), pal);
+                    for ch in [Channel::Left, Channel::Right, Channel::Mid, Channel::Side] {
+                        if pill(ui, s.cymatics.channel == ch, t.channel_label(ch), pal).clicked() {
                             s.cymatics.channel = ch;
                         }
                     }
                 });
                 ui.add(
                     egui::Slider::new(&mut s.cymatics.gain_db, -24.0..=36.0)
-                        .text("Gain")
+                        .text(t.gain)
                         .suffix(" dB"),
                 );
-                ui.add(egui::Slider::new(&mut s.cymatics.complexity, 2..=16).text("Complexity"));
+                ui.add(egui::Slider::new(&mut s.cymatics.complexity, 2..=16).text(t.complexity));
                 ui.add(
                     egui::Slider::new(&mut s.cymatics.response_ms, 20.0..=1000.0)
-                        .text("Response")
+                        .text(t.response)
                         .suffix(" ms"),
                 );
                 ui.add(
                     egui::Slider::new(&mut s.cymatics.node_width, 0.03..=0.4)
-                        .text("Line width")
+                        .text(t.line_width)
                         .max_decimals(2),
                 );
             });
@@ -603,15 +626,16 @@ impl Controls {
     }
 
     fn spectrum_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
-            section_title(ui, "Spectrum", pal);
+            section_title(ui, t.spectrum, pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
                 ui.spacing_mut().item_spacing = vec2(6., 5.);
                 ui.horizontal(|ui| {
-                    muted_label(ui, "Scale:", pal);
+                    muted_label(ui, &format!("{}:", t.scale), pal);
                     if pill(ui, s.view.scale == Scale::Log, "Log", pal).clicked() {
                         s.view.scale = Scale::Log;
                     }
@@ -630,7 +654,7 @@ impl Controls {
                     }
                 });
                 ui.horizontal(|ui| {
-                    muted_label(ui, "Window:", pal);
+                    muted_label(ui, &format!("{}:", t.window), pal);
                     if pill(ui, s.analysis.window == Window::Hann, "Hann", pal).clicked() {
                         s.analysis.window = Window::Hann;
                     }
@@ -645,21 +669,34 @@ impl Controls {
                         s.analysis.window = Window::BlackmanHarris;
                     }
                 });
-                muted_label(ui, "Mid + Side", pal);
+                ui.horizontal(|ui| {
+                    muted_label(ui, &format!("{}:", t.peak_hold), pal);
+                    toggle_switch(ui, &mut s.view.peak_hold, true, pal);
+                });
+                muted_label(
+                    ui,
+                    &format!(
+                        "{} + {}",
+                        t.channel_label(Channel::Mid),
+                        t.channel_label(Channel::Side)
+                    ),
+                    pal,
+                );
             });
         });
     }
 
     fn spectrogram_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
-            section_title(ui, "Spectrogram", pal);
+            section_title(ui, t.spectrogram, pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
                 ui.spacing_mut().item_spacing = vec2(6., 5.);
                 ui.horizontal(|ui| {
-                    muted_label(ui, "History:", pal);
+                    muted_label(ui, &format!("{}:", t.history), pal);
                     ui.add(
                         egui::Slider::new(&mut s.view.history_secs, 1.0..=30.0)
                             .max_decimals(0)
@@ -667,28 +704,41 @@ impl Controls {
                     );
                 });
                 ui.horizontal(|ui| {
-                    muted_label(ui, "Floor:", pal);
+                    muted_label(ui, &format!("{}:", t.floor), pal);
                     ui.add(
                         egui::Slider::new(&mut s.view.floor_db, -144.0..=-36.0)
                             .max_decimals(0)
                             .suffix(" dB"),
                     );
                 });
-                muted_label(ui, &format!("Map: {}", s.view.palette.label()), pal);
+                muted_label(
+                    ui,
+                    &format!("{}: {}", t.map_label, s.view.palette.label()),
+                    pal,
+                );
             });
         });
     }
 
     fn scope_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
-            section_title(ui, "Oscilloscope", pal);
+            section_title(ui, t.oscilloscope, pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
                 ui.spacing_mut().item_spacing = vec2(6., 5.);
-                muted_label(ui, "Zero-crossing trigger", pal);
-                muted_label(ui, &format!("Source: {:?}", s.analysis.channel), pal);
+                muted_label(ui, t.zero_crossing, pal);
+                muted_label(
+                    ui,
+                    &format!(
+                        "{}: {}",
+                        t.source_label,
+                        t.channel_label(s.analysis.channel)
+                    ),
+                    pal,
+                );
             });
         });
     }
@@ -700,6 +750,7 @@ impl Controls {
         data: &Dashboard<'_>,
         pal: ThemePalette,
     ) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
             section_title(ui, "Stereometer", pal);
             ui.add_space(2.0);
@@ -711,11 +762,16 @@ impl Controls {
                     .snapshot
                     .and_then(|f| f.levels.correlation)
                     .map_or_else(|| "---".to_owned(), |c| format!("{c:+.2}"));
-                muted_label(ui, &format!("Correlation: {corr}"), pal);
+                muted_label(ui, &format!("{}: {corr}", t.correlation), pal);
                 ui.horizontal_wrapped(|ui| {
                     for style in render_engine::StereoStyle::ALL {
-                        if pill(ui, s.view.stereo_style == style, &format!("{style:?}"), pal)
-                            .clicked()
+                        if pill(
+                            ui,
+                            s.view.stereo_style == style,
+                            t.stereo_style_label(style),
+                            pal,
+                        )
+                        .clicked()
                         {
                             s.view.stereo_style = style;
                         }
@@ -723,17 +779,18 @@ impl Controls {
                 });
                 ui.add(
                     egui::Slider::new(&mut s.view.stereo_width, 0.5..=2.0)
-                        .text("Width")
+                        .text(t.stereo_width)
                         .suffix("×")
                         .fixed_decimals(2),
                 )
-                .on_hover_text("Display only. 1× shows the original stereo width.");
+                .on_hover_text(t.stereo_width_hint);
                 muted_label(ui, "Side ↔  ·  Mid ↕", pal);
             });
         });
     }
 
     fn vu_card(&mut self, ui: &mut Ui, s: &mut Settings, data: &Dashboard<'_>, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
             section_title(ui, "VU", pal);
             ui.add_space(2.0);
@@ -741,7 +798,7 @@ impl Controls {
                 ui.set_width(ui.available_width());
                 ui.set_min_height(136.0);
                 ui.spacing_mut().item_spacing = vec2(6., 5.);
-                muted_label(ui, "0 VU Ref (dBFS):", pal);
+                muted_label(ui, &format!("{}:", t.vu_ref), pal);
                 ui.add(
                     egui::Slider::new(&mut s.analysis.vu_reference_db, -24.0..=-6.0)
                         .max_decimals(0)
@@ -750,28 +807,56 @@ impl Controls {
                 let vu = data
                     .snapshot
                     .map_or_else(|| "---".to_owned(), |f| format!("{:+.1} VU", f.levels.vu));
-                muted_label(ui, &format!("Current: {vu}"), pal);
+                muted_label(ui, &format!("{}: {vu}", t.current), pal);
             });
         });
     }
 
     fn modules_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
-            section_title(ui, "Enable/Disable Modules", pal);
+            section_title(ui, t.modules_card_title, pal);
             ui.add_space(2.);
             card_frame(pal).show(ui, |ui| {
                 ui.set_min_height(136.);
                 choices(ui, &ModuleKind::ALL, 102., 4, |ui, k, w| {
-                    if grid_pill(ui, s.modules.is_enabled(k), k.label(), w, pal).clicked() {
+                    if grid_pill(ui, s.modules.is_enabled(k), t.module_label(k), w, pal).clicked() {
                         s.modules.toggle(k);
                     }
                 });
             });
         });
     }
-    fn theme_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+    fn language_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
-            section_title(ui, "Theme", pal);
+            section_title(ui, t.language_name, pal);
+            ui.add_space(2.);
+            card_frame(pal).show(ui, |ui| {
+                ui.set_min_height(48.);
+                ui.horizontal_wrapped(|ui| {
+                    if pill(ui, s.language == app_config::Language::En, "English", pal).clicked() {
+                        s.language = app_config::Language::En;
+                    }
+                    if pill(
+                        ui,
+                        s.language == app_config::Language::Id,
+                        "Bahasa Indonesia",
+                        pal,
+                    )
+                    .clicked()
+                    {
+                        s.language = app_config::Language::Id;
+                    }
+                });
+            });
+        });
+    }
+
+    fn theme_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
+        ui.vertical(|ui| {
+            section_title(ui, t.theme, pal);
             card_frame(pal).show(ui, |ui| {
                 choices(ui, &ThemeName::ALL, 128., 5, |ui, k, w| {
                     if grid_pill(ui, s.theme == k, k.label(), w, pal).clicked() {
@@ -782,8 +867,9 @@ impl Controls {
         });
     }
     fn colormap_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
-            section_title(ui, "Color Map", pal);
+            section_title(ui, t.color_map, pal);
             card_frame(pal).show(ui, |ui| {
                 choices(ui, &Palette::ALL_COLOR_MAPS, 166., 4, |ui, k, w| {
                     if grid_pill(
@@ -793,7 +879,7 @@ impl Controls {
                         w,
                         pal,
                     )
-                    .on_hover_text("Apply to Waveform, Spectrogram and Terrain in Color Map mode")
+                    .on_hover_text(t.color_map_hint)
                     .clicked()
                     {
                         s.view.color_mode = WaveformColorMode::ColorMap;
@@ -811,8 +897,9 @@ impl Controls {
         pal: ThemePalette,
         action: &mut Option<Action>,
     ) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
-            section_title(ui, "Audio Source", pal);
+            section_title(ui, t.audio_source, pal);
             ui.add_space(2.0);
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -827,7 +914,7 @@ impl Controls {
                         SourceAccessMode::InputOnly,
                         SourceAccessMode::AppAndDawOnly,
                     ] {
-                        if pill(ui, s.access_mode == mode, mode.label(), pal).clicked() {
+                        if pill(ui, s.access_mode == mode, t.access_label(mode), pal).clicked() {
                             s.access_mode = mode;
                         }
                     }
@@ -840,17 +927,19 @@ impl Controls {
                     .find(|d| d.source == self.source)
                     .map_or_else(
                         || match &self.source {
-                            Source::Loopback(None) => "Default Output (All OS Audio)".to_owned(),
-                            Source::Input(None) => "Default Input".to_owned(),
-                            Source::Process { name, pid } => format!("App · {name} (PID {pid})"),
+                            Source::Loopback(None) => t.default_output.to_owned(),
+                            Source::Input(None) => t.default_input.to_owned(),
+                            Source::Process { name, pid } => {
+                                format!("{} · {name} (PID {pid})", t.app_prefix)
+                            }
                             #[cfg(target_os = "linux")]
                             Source::ApplicationStream { name, index } => {
-                                format!("App · {name} (stream {index})")
+                                format!("{} · {name} (stream {index})", t.app_prefix)
                             }
                             Source::DawBridge { port } => format!("DAW Bridge (127.0.0.1:{port})"),
                             Source::Demo => "Demo · Stereo".to_owned(),
-                            Source::Silence => "Demo · Silence".to_owned(),
-                            _ => "Device unavailable".to_owned(),
+                            Source::Silence => t.demo_silence.to_owned(),
+                            _ => t.device_unavailable.to_owned(),
                         },
                         |d| d.name.clone(),
                     );
@@ -861,11 +950,11 @@ impl Controls {
                         .truncate()
                         .show_ui(ui, |ui| {
                             let groups = [
-                                (SourceCategory::SystemOutput, "OS OUTPUT (ALL AUDIO)"),
-                                (SourceCategory::AudioInput, "AUDIO INPUTS"),
-                                (SourceCategory::Application, "RUNNING APPS / DAWS"),
+                                (SourceCategory::SystemOutput, t.group_os_output),
+                                (SourceCategory::AudioInput, t.group_audio_inputs),
+                                (SourceCategory::Application, t.group_running_apps),
                                 (SourceCategory::DawBridge, "DAW PLUGIN BRIDGE"),
-                                (SourceCategory::Synthetic, "TEST SIGNALS"),
+                                (SourceCategory::Synthetic, t.group_test_signals),
                             ];
                             let mut any_shown = false;
                             for (cat, heading) in groups {
@@ -903,13 +992,13 @@ impl Controls {
                                 }
                             }
                             ui.separator();
-                            if ui.button("Refresh Audio Sources & Apps").clicked() {
+                            if ui.button(t.refresh_sources).clicked() {
                                 *action = Some(Action::Refresh);
                                 ui.close();
                             }
                         });
-                    if pill(ui, false, "Refresh", pal)
-                        .on_hover_text("Refresh OS audio devices & active app/DAW sessions")
+                    if pill(ui, false, t.refresh, pal)
+                        .on_hover_text(t.refresh_hint)
                         .clicked()
                     {
                         *action = Some(Action::Refresh);
@@ -919,13 +1008,13 @@ impl Controls {
                 // Channel Routing matrix (matching Screenshot 1 bottom-right!)
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("Channel Routing")
+                        RichText::new(t.channel_routing)
                             .font(FontId::monospace(10.5))
                             .color(pal.accent),
                     );
                     ui.add_space(8.0);
                     if pill(ui, s.routing.mono, "Mono", pal)
-                        .on_hover_text("Sum routed L+R into mono")
+                        .on_hover_text(t.mono_hint)
                         .clicked()
                     {
                         s.routing.mono = !s.routing.mono;
@@ -985,17 +1074,19 @@ impl Controls {
     fn monitor_card(
         &self,
         ui: &mut Ui,
+        s: &Settings,
         data: &Dashboard<'_>,
         pal: ThemePalette,
         action: &mut Option<Action>,
     ) {
+        let t = Strings::for_settings(s);
         ui.vertical(|ui| {
             section_title(ui, "Monitor", pal);
             ui.add_space(2.);
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.set_min_height(136.);
-                if pill(ui, false, "Auto-Fit Monitor", pal).clicked() {
+                if pill(ui, false, t.auto_fit_monitor, pal).clicked() {
                     *action = Some(Action::Reposition(crate::RepositionTarget::FitMonitor));
                 }
                 if data.monitors.len() > 1 {
@@ -1014,22 +1105,18 @@ impl Controls {
         });
     }
 
-    fn show_help_card(&self, ui: &mut Ui, pal: ThemePalette) {
+    fn show_help_card(&self, ui: &mut Ui, t: &Strings, pal: ThemePalette) {
         card_frame(pal).show(ui, |ui| {
-            section_title(ui, "Keyboard Shortcuts & Controls", pal);
+            section_title(ui, t.help_title, pal);
             ui.label(
-                RichText::new(
-                    "Space: Start/Stop capture  ·  F: Pause/Resume  ·  R: Reset meters\n\
-                     S: Toggle Settings  ·  P: Always on top  ·  D: Diagnostics  ·  M: Classic Studio\n\
-                     Drag grip to move · Drag edges to resize",
-                )
-                .font(FontId::monospace(11.0))
-                .color(pal.text),
+                RichText::new(t.help_text)
+                    .font(FontId::monospace(11.0))
+                    .color(pal.text),
             );
         });
     }
 
-    pub(crate) fn show_about(&mut self, ctx: &egui::Context, pal: ThemePalette) {
+    pub(crate) fn show_about(&mut self, ctx: &egui::Context, t: &Strings, pal: ThemePalette) {
         if !self.show_licenses {
             return;
         }
@@ -1039,36 +1126,36 @@ impl Controls {
                 ui.set_width((ctx.content_rect().width()-64.).clamp(120.,520.));
                 let mut close=false;
                 ui.horizontal(|ui|{
-                    ui.heading("About");
+                    ui.heading(t.about);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        close=ui.button("×").on_hover_text("Close About").clicked();
+                        close=ui.button("×").on_hover_text(t.close_about).clicked();
                     });
                 });
                 ui.label(RichText::new("MiniMeters Craft").strong().color(pal.accent));
-                ui.monospace(concat!("Version ",env!("CARGO_PKG_VERSION")));
+                ui.monospace(format!("{} {}", t.version_label, env!("CARGO_PKG_VERSION")));
                 ui.label("SpectraWaves");
                 ui.separator();
                 ScrollArea::vertical().id_salt("about_license_scroll")
                     .max_height((ctx.content_rect().height()-210.).clamp(30.,340.))
                     .show(ui,|ui|{
                         ui.label(RichText::new("Apache License 2.0").strong());
-                        ui.label("This project is licensed under the Apache License, Version 2.0.");
-                        ui.hyperlink_to("View project license on GitHub",
+                        ui.label(t.licensed_under);
+                        ui.hyperlink_to(t.view_license_github,
                             "https://github.com/SpectraWaves/minimeters-craft?tab=Apache-2.0-1-ov-file");
-                        ui.hyperlink_to("Source code · SpectraWaves/minimeters-craft",
+                        ui.hyperlink_to(t.source_code_link,
                             "https://github.com/SpectraWaves/minimeters-craft");
                         ui.add_space(8.);
-                        egui::CollapsingHeader::new("Full license text").show(ui,|ui|{
+                        egui::CollapsingHeader::new(t.full_license_text).show(ui,|ui|{
                             ui.add(egui::Label::new(include_str!("../../../assets/licenses/project-APACHE-2.0.txt")).wrap().selectable(true));
                         });
                         ui.separator();
-                        ui.label(RichText::new("Third-party software").strong());
-                        ui.label("Built with Rust, wgpu, winit, egui, wasapi, cpal, realfft and ebur128.");
-                        ui.label("Embedded fonts · Hack (MIT) and Ubuntu (Ubuntu Font License).");
-                        ui.label("Third-party components retain their respective licenses. Bundled notices are included in the distribution.");
+                        ui.label(RichText::new(t.third_party).strong());
+                        ui.label(t.built_with);
+                        ui.label(t.embedded_fonts);
+                        ui.label(t.third_party_note);
                     });
                 ui.add_space(6.);
-                close|=ui.button("Close").clicked();
+                close|=ui.button(t.close).clicked();
                 close
             });
         if response.inner || response.should_close() {
@@ -1076,9 +1163,15 @@ impl Controls {
         }
     }
 
-    fn show_diagnostics_card(&self, ui: &mut Ui, data: &Dashboard<'_>, pal: ThemePalette) {
+    fn show_diagnostics_card(
+        &self,
+        ui: &mut Ui,
+        t: &Strings,
+        data: &Dashboard<'_>,
+        pal: ThemePalette,
+    ) {
         card_frame(pal).show(ui, |ui| {
-            section_title(ui, "Diagnostics", pal);
+            section_title(ui, t.diagnostics, pal);
             ui.label(
                 RichText::new(data.diagnostics)
                     .font(FontId::monospace(10.5))
@@ -1153,7 +1246,7 @@ fn settings_tabs_are_left_aligned_without_dpi() {
             }
         }
 
-        for (tab, _) in TABS {
+        for tab in [Tab::Modules, Tab::Audio, Tab::Appearance] {
             controls.drawer_tab = tab;
             for width in [360., 800., 1280., 1920., 3000.] {
                 let rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 600.));
@@ -1195,4 +1288,32 @@ fn settings_tabs_are_left_aligned_without_dpi() {
             }
         }
     }
+    s.language = app_config::Language::Id;
+    controls.drawer_tab = Tab::Appearance;
+    let rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(1280., 600.));
+    let output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(rect),
+            ..Default::default()
+        },
+        |ui| {
+            let pal = crate::palette(s.theme);
+            controls.show_drawer(ui, rect, &mut s, &data, pal, &mut None);
+        },
+    );
+    let labels: Vec<_> = output
+        .shapes
+        .iter()
+        .filter_map(|shape| {
+            if let egui::Shape::Text(t) = &shape.shape {
+                Some(t.galley.text().to_owned())
+            } else {
+                None
+            }
+        })
+        .collect();
+    output.drop_without_applying_deltas();
+    assert!(labels.iter().any(|name| name == "Bahasa"));
+    assert!(labels.iter().any(|name| name == "Tema"));
+    assert!(labels.iter().any(|name| name == "Tampilan"));
 }

@@ -1,6 +1,7 @@
 use crate::{
     Action, Controls, Dashboard,
     chrome::resize_borders,
+    i18n::Strings,
     theme::{ThemePalette, palette},
 };
 use app_config::{Loudness, ModuleKind, Settings};
@@ -26,6 +27,7 @@ fn draw_module_order_controls(
     s: &mut Settings,
     pal: ThemePalette,
 ) {
+    let t = Strings::for_settings(s);
     let w = 48.0;
     let h = 16.0;
     if r.width() < w + 8.0 || r.height() < h + 8.0 {
@@ -42,9 +44,9 @@ fn draw_module_order_controls(
     );
     let cell_w = w / 3.0;
     for (idx, sym, tip) in [
-        (0, "<", "Move module left"),
-        (1, "^", "Cycle module width"),
-        (2, ">", "Move module right"),
+        (0, "<", t.move_left),
+        (1, "^", t.cycle_width),
+        (2, ">", t.move_right),
     ] {
         let cell = Rect::from_min_size(
             pos2(box_rect.left() + idx as f32 * cell_w, box_rect.top()),
@@ -102,6 +104,7 @@ fn draw_loudness_module(
     peak_hold: &mut [f32; 2],
     expanded: bool,
 ) {
+    let t = Strings::for_settings(s);
     let p = ui.painter_at(r);
     p.rect_filled(r, 0.0, pal.meter_bg);
     p.vline(
@@ -235,12 +238,7 @@ fn draw_loudness_module(
 
         // Subtle mode label below badge when height allows
         if r.height() >= 76.0 {
-            let mode_tag = match s.loudness {
-                Loudness::Momentary => "MOMENTARY",
-                Loudness::ShortTerm => "SHORT-TERM",
-                Loudness::Integrated => "INTEGRATED",
-                Loudness::TruePeak => "TRUE PEAK",
-            };
+            let mode_tag = t.loudness_tag(s.loudness);
             mono_text(
                 &p,
                 pos2(badge_rect.center().x, badge_rect.bottom() + 10.0),
@@ -262,8 +260,12 @@ fn draw_loudness_module(
         r
     };
     if ui
-        .interact(click_rect, ui.scope_id().with("loudness_cycle"), Sense::click())
-        .on_hover_text("Stereo L/R peak + LUFS · Click to cycle Momentary / Short-Term / Integrated / True Peak")
+        .interact(
+            click_rect,
+            ui.scope_id().with("loudness_cycle"),
+            Sense::click(),
+        )
+        .on_hover_text(t.loudness_cycle_hint)
         .clicked()
     {
         s.loudness = s.loudness.next();
@@ -572,6 +574,7 @@ impl Controls {
         data: &Dashboard<'_>,
         action: &mut Option<Action>,
     ) -> Layout {
+        let t = Strings::for_settings(s);
         let pal = palette(s.theme);
         let screen = ui.ctx().content_rect();
         let expanded = self.expanded(s);
@@ -611,7 +614,7 @@ impl Controls {
                 ui.painter(),
                 strip.center(),
                 Align2::CENTER_CENTER,
-                "All modules disabled · Enable modules in Settings",
+                t.no_modules,
                 12.0,
                 pal.muted,
             );
@@ -849,7 +852,8 @@ impl Controls {
                         Sense::hover(),
                     )
                     .on_hover_text(format!(
-                        "Stereo balance · L / C / R\nPhase correlation {correlation}"
+                        "{} · L / C / R\n{} {correlation}",
+                        t.stereo_balance, t.correlation
                     ));
                 }
                 ModuleKind::Vu => {
@@ -874,7 +878,7 @@ impl Controls {
             let msg = if is_err {
                 Some(data.status.detail.as_str())
             } else if !data.active {
-                Some("Audio paused · Click ● or press Space to capture OS audio")
+                Some(t.audio_paused_strip)
             } else {
                 None
             };
