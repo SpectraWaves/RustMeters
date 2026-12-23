@@ -1,0 +1,61 @@
+# Binary RPM template for minimeters-craft.
+# Used by scripts/package-linux.sh: the script stages the install tree,
+# packs it as SOURCES/minimeters-craft-stage.tar.gz, substitutes
+# @VERSION@ / @RELEASE@ below, and runs `rpmbuild -bb`.
+# For a from-source Fedora/RHEL build use minimeters-craft.spec instead.
+
+Name:           minimeters-craft
+Version:        @VERSION@
+Release:        @RELEASE@%{?dist}
+Summary:        Native real-time audio metering application (prebuilt binary)
+License:        Apache-2.0
+URL:            https://github.com/SpectraWaves/minimeters-craft
+Source0:        minimeters-craft-stage.tar.gz
+
+BuildArch:      x86_64
+
+Requires:       alsa-lib
+Recommends:     pulseaudio-utils
+Recommends:     pipewire
+Recommends:     mesa-vulkan-drivers
+Suggests:       sway
+
+%description
+Native real-time audio metering application written in Rust. It captures
+system output (PipeWire/PulseAudio monitor source) or a device input
+(CPAL/ALSA), analyzes audio on the CPU, and renders meters on the GPU
+with wgpu.
+
+This package was assembled from a prebuilt binary by
+scripts/package-linux.sh; library dependencies are auto-detected from the
+ELF binary by rpmbuild.
+
+%prep
+%setup -q -c -T
+
+%build
+# Prebuilt binary: nothing to compile.
+
+%install
+mkdir -p %{buildroot}
+tar -xzf %{SOURCE0} -C %{buildroot}
+# The staged tree already mirrors the final installation layout
+# (usr/bin, usr/share), so unpacking it is the whole install step.
+
+%files
+/usr/share/doc/minimeters-craft/LICENSE
+/usr/share/doc/minimeters-craft/README.md
+/usr/bin/minimeters-craft
+/usr/share/applications/minimeters-craft.desktop
+/usr/share/icons/hicolor/scalable/apps/minimeters-craft.svg
+/usr/share/icons/hicolor/48x48/apps/minimeters-craft.png
+/usr/share/icons/hicolor/128x128/apps/minimeters-craft.png
+/usr/share/icons/hicolor/256x256/apps/minimeters-craft.png
+/usr/share/metainfo/io.github.SpectraWaves.minimeters-craft.metainfo.xml
+/usr/share/minimeters-craft/default.toml
+/usr/share/minimeters-craft/presets/default.toml
+/usr/share/minimeters-craft/presets/analysis.toml
+
+%changelog
+* Mon Dec 21 2026 SpectraWaves <spectrawaves@users.noreply.github.com> - @VERSION@-@RELEASE@
+- Binary package assembled by scripts/package-linux.sh.

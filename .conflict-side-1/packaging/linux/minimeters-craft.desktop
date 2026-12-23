@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Minimeters Craft
+GenericName=Audio Meter
+Comment=Real-time audio metering: spectrum, waveform, VU and loudness (LUFS)
+Exec=minimeters-craft
+Icon=minimeters-craft
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=audio;meter;spectrum;fft;vu;lufs;spectrogram;oscilloscope;
+StartupNotify=true
+StartupWMClass=minimeters-craft

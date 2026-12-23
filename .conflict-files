@@ -1,0 +1,3 @@
+ancestorEntries = []
+ourEntries = ["crates/app-update/src/lib.rs"]
+theirEntries = ["crates/app-update/src/lib.rs"]

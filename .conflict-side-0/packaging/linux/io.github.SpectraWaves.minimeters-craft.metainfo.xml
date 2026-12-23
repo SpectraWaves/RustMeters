@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.SpectraWaves.minimeters-craft</id>
+  <name>Minimeters Craft</name>
+  <summary>Real-time audio metering application</summary>
+  <description>
+    <p>
+      Native real-time audio metering application written in Rust. It captures
+      system output (PipeWire/PulseAudio monitor source) or a device input,
+      analyzes audio on the CPU, and renders meters on the GPU.
+    </p>
+    <ul>
+      <li>Spectrum (real-time FFT), spectrogram, and waveform</li>
+      <li>Vectorscope, oscilloscope, multiband, VU, and loudness (LUFS) meters</li>
+      <li>System output and device input sources, switchable at runtime</li>
+      <li>Presets and display settings, saved to config files</li>
+      <li>Diagnostics for frame rate, audio gaps, and device state</li>
+    </ul>
+  </description>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer>
+    <id>io.github.SpectraWaves</id>
+    <name>SpectraWaves</name>
+  </developer>
+  <launchable type="desktop-id">minimeters-craft.desktop</launchable>
+  <url type="homepage">https://github.com/SpectraWaves/minimeters-craft</url>
+  <url type="bugtracker">https://github.com/SpectraWaves/minimeters-craft/issues</url>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+  </categories>
+  <keywords>
+    <keyword>audio</keyword>
+    <keyword>meter</keyword>
+    <keyword>spectrum</keyword>
+    <keyword>fft</keyword>
+    <keyword>vu</keyword>
+    <keyword>lufs</keyword>
+  </keywords>
+  <releases>
+    <release version="0.1.0" date="2026-12-21"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>
