@@ -34,16 +34,24 @@ fn cymatics_reacts_to_side_audio_and_holds_on_repeated_frames() {
         });
         if let Some(plate) = &state.plate {
             let mut bounds = Rect::NOTHING;
+            let mut uv_bounds = Rect::NOTHING;
+            let mut meshes = 0;
             for shape in &output.shapes {
                 if let egui::Shape::Mesh(mesh) = &shape.shape
                     && mesh.texture_id == plate.id()
                 {
+                    meshes += 1;
                     for vertex in &mesh.vertices {
                         bounds.extend_with(vertex.pos);
+                        uv_bounds.extend_with(vertex.uv);
                     }
                 }
             }
             assert_eq!(bounds, rect);
+            // One centered plate, not four mirrored quadrant tiles.
+            assert_eq!(meshes, 1);
+            let uv_center = uv_bounds.center();
+            assert!((uv_center.x - 0.5).abs() < 1e-4 && (uv_center.y - 0.5).abs() < 1e-4);
         }
         output.drop_without_applying_deltas();
     };
@@ -157,14 +165,18 @@ impl Cymatics {
             return;
         }
 
-        // Compute one quadrant of a square plate. The texture stays square
-        // no matter how the panel is resized; the draw below cover-crops it
-        // to the rect, so the pattern scales uniformly instead of stretching
-        // into scratches on wide or tall panels. Mirrored texture coordinates
-        // keep the four quadrants aligned at the exact center, even on
-        // odd-sized panels.
+        // Compute a single square plate centered on the panel. Coordinates
+        // below are folded around the plate center (0 at the center, 1 at
+        // the edges), so the radial rings and standing waves form one
+        // continuous motif around the middle instead of four mirrored
+        // quadrant tiles meeting at a seam. The texture stays square no
+        // matter how the panel is resized; the draw below cover-crops it
+        // to the rect, so the pattern scales uniformly instead of
+        // stretching into scratches on wide or tall panels.
         let density = ui.ctx().pixels_per_point() * 0.5;
-        let side = (rect.width().max(rect.height()) * density).ceil().clamp(64., 512.) as usize;
+        let side = (rect.width().max(rect.height()) * density)
+            .ceil()
+            .clamp(64., 512.) as usize;
         let (w, h) = (side, side);
         let rms_level = ((f.levels.rms_db + 60.0) / 60.0).clamp(0.0, 1.0);
         let brightness = ((level * 24.0).sqrt() * rms_level).min(1.0);
@@ -173,7 +185,9 @@ impl Cymatics {
         let basis = |n: usize| {
             (0..n)
                 .map(|i| {
-                    let t = (i as f32 + 0.5) / n as f32;
+                    // Fold around the center: 0 at the middle pixel(s),
+                    // 1 at both edges, symmetric for odd and even sizes.
+                    let t = ((i as f32 + 0.5) / n as f32 * 2. - 1.).abs();
                     std::array::from_fn::<_, 12, _>(|k| (PI * k as f32 * t).cos())
                 })
                 .collect::<Vec<_>>()
@@ -199,7 +213,7 @@ impl Cymatics {
             (n.wrapping_mul(2654435761) >> 24) as f32 / 255.
         };
         for (y, cy) in ys.iter().enumerate() {
-            let v = (y as f32 + 0.5) / h as f32;
+            let v = ((y as f32 + 0.5) / h as f32 * 2. - 1.).abs();
             let mut weights = [0.; 12];
             for (i, energy) in self.energy.iter().enumerate().take(modes) {
                 let a = 1 + i % 4;
@@ -210,7 +224,7 @@ impl Cymatics {
                 weights[b] += gain * cy[a];
             }
             for (x, cx) in xs.iter().enumerate() {
-                let u = (x as f32 + 0.5) / w as f32;
+                let u = ((x as f32 + 0.5) / w as f32 * 2. - 1.).abs();
                 let r = (u * u + v * v).sqrt();
                 let waves = weights.iter().zip(cx).map(|(a, b)| a * b).sum::<f32>();
                 // A circular driver at the center couples into the square plate.
@@ -243,26 +257,21 @@ impl Cymatics {
             self.plate = Some(texture);
             id
         };
-        // Cover-crop the square plate into the rect: the long axis shows the
-        // full quadrant, the short axis shows a centered fraction of it
-        // (measured from the plate center, hence 0 on the center side of
-        // each mirrored quadrant). The pattern therefore always fits the
-        // panel without anisotropic stretching, at any window size.
+        // Cover-crop the single centered plate into the rect in one draw:
+        // the long axis shows the full plate, the short axis shows a
+        // fraction centered on the plate middle. The pattern therefore
+        // always fits the panel centered, without anisotropic stretching
+        // or quadrant seams, at any window size.
         let aspect = rect.width() / rect.height().max(0.001);
         let (fx, fy) = if aspect >= 1. {
             (1., 1. / aspect)
         } else {
             (aspect, 1.)
         };
-        for sx in [-1., 1.] {
-            for sy in [-1., 1.] {
-                let end = rect.center() + vec2(sx * rect.width(), sy * rect.height()) * 0.5;
-                let quadrant = Rect::from_two_pos(rect.center(), end);
-                let (min_x, max_x) = if sx > 0. { (0., fx) } else { (1. - fx, 1.) };
-                let (min_y, max_y) = if sy > 0. { (0., fy) } else { (1. - fy, 1.) };
-                let uv = Rect::from_min_max(pos2(min_x, min_y), pos2(max_x, max_y));
-                p.image(id, quadrant, uv, Color32::WHITE);
-            }
-        }
+        let uv = Rect::from_min_max(
+            pos2((1. - fx) / 2., (1. - fy) / 2.),
+            pos2((1. + fx) / 2., (1. + fy) / 2.),
+        );
+        p.image(id, rect, uv, Color32::WHITE);
     }
 }
