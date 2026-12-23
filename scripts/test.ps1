@@ -1,9 +1,14 @@
 [CmdletBinding()]
 param([switch]$Audit, [switch]$Smoke)
 $ErrorActionPreference = 'Stop'
+# rust-toolchain.toml carries the pinned channel; keep it the only copy.
+$toolchainFile = Join-Path $PSScriptRoot '..\rust-toolchain.toml'
+$channelMatch = Select-String -LiteralPath $toolchainFile -Pattern '^channel\s*=\s*"([^"]+)"'
+if (!$channelMatch) { throw "no channel in $toolchainFile" }
+$channel = $channelMatch.Matches.Groups[1].Value
 Push-Location (Split-Path -Parent $PSScriptRoot)
 function Invoke-CargoCheck {
-    & cargo +1.100.1-x86_64-pc-windows-msvc @args
+    & cargo "+${channel}-x86_64-pc-windows-msvc" @args
     if ($LASTEXITCODE -ne 0) { throw "cargo $args failed" }
 }
 try {

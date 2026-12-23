@@ -1,9 +1,14 @@
 [CmdletBinding()]
 param([switch]$Package, [switch]$Installer)
 $ErrorActionPreference = 'Stop'
+# rust-toolchain.toml carries the pinned channel; keep it the only copy.
+$toolchainFile = Join-Path $PSScriptRoot '..\rust-toolchain.toml'
+$channelMatch = Select-String -LiteralPath $toolchainFile -Pattern '^channel\s*=\s*"([^"]+)"'
+if (!$channelMatch) { throw "no channel in $toolchainFile" }
+$channel = $channelMatch.Matches.Groups[1].Value
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    cargo +1.100.1-x86_64-pc-windows-msvc build --locked --release -p desktop
+    cargo "+${channel}-x86_64-pc-windows-msvc" build --locked --release -p desktop
     if ($LASTEXITCODE -ne 0) { throw 'Rust release build failed' }
     if ($Package) { & ./packaging/windows/package.ps1 }
     if ($Installer) {
