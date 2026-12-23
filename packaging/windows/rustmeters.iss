@@ -16,7 +16,6 @@
 ; packaging, packaging\windows\package.ps1, only produces a .zip), so a
 ; script created from scratch / by the Inno wizard pointed at files that
 ; do not exist in this repo:
-;   * no .ico file existed for SetupIconFile,
 ;   * Source paths in [Files] are resolved relative to the .iss file's
 ;     folder (packaging\windows\), not the repo root, so a bare
 ;     "target\release\desktop.exe" is not found from here,
