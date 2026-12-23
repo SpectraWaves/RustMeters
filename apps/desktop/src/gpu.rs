@@ -33,6 +33,27 @@ pub struct Gpu {
     renderer: egui_wgpu::Renderer,
     timer: Option<Timestamps>,
     reconfigure: bool,
+    present_modes: Vec<wgpu::PresentMode>,
+}
+
+/// Pick the present mode for a vsync request from the surface's supported
+/// modes. Falls back to the first supported mode when the requested one is
+/// unavailable, and to the current mode when the surface reports none.
+fn choose_present_mode(
+    vsync: bool,
+    supported: &[wgpu::PresentMode],
+    current: wgpu::PresentMode,
+) -> wgpu::PresentMode {
+    let wanted = if vsync {
+        wgpu::PresentMode::AutoVsync
+    } else {
+        wgpu::PresentMode::Immediate
+    };
+    if supported.contains(&wanted) {
+        wanted
+    } else {
+        supported.first().copied().unwrap_or(current)
+    }
 }
 
 pub struct Timing {
@@ -42,7 +63,11 @@ pub struct Timing {
 }
 
 impl Gpu {
-    pub fn new(window: &Arc<Window>, proxy: EventLoopProxy<Fault>) -> Result<Self, String> {
+    pub fn new(
+        window: &Arc<Window>,
+        proxy: EventLoopProxy<Fault>,
+        vsync: bool,
+    ) -> Result<Self, String> {
         let mut reasons = Vec::new();
         let candidates = if let Some(backends) = Backends::from_env() {
             vec![backends]
@@ -52,7 +77,7 @@ impl Gpu {
             vec![Backends::PRIMARY]
         };
         for backend in candidates {
-            match pollster::block_on(Self::init(window, backend, proxy.clone())) {
+            match pollster::block_on(Self::init(window, backend, proxy.clone(), vsync)) {
                 Ok(gpu) => return Ok(gpu),
                 Err(e) => reasons.push(format!("{backend:?} {e}")),
             }
@@ -64,6 +89,7 @@ impl Gpu {
         window: &Arc<Window>,
         backends: Backends,
         proxy: EventLoopProxy<Fault>,
+        vsync: bool,
     ) -> Result<Self, String> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends,
@@ -86,15 +112,16 @@ impl Gpu {
         let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or("no display format for this adapter")?;
-        if let Some(format) = surface
-            .get_capabilities(&adapter)
+        let capabilities = surface.get_capabilities(&adapter);
+        if let Some(format) = capabilities
             .formats
             .into_iter()
             .find(|f| matches!(f, TextureFormat::Rgba8Unorm | TextureFormat::Bgra8Unorm))
         {
             config.format = format;
         }
-        config.present_mode = wgpu::PresentMode::AutoVsync;
+        let present_modes = capabilities.present_modes.clone();
+        config.present_mode = choose_present_mode(vsync, &present_modes, config.present_mode);
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Rust Audio Meter"),
@@ -144,11 +171,20 @@ impl Gpu {
             name,
             max_texture_dim,
             reconfigure: true,
+            present_modes,
         })
     }
 
     pub fn mark_reconfigure(&mut self) {
         self.reconfigure = true;
+    }
+
+    pub fn set_vsync(&mut self, vsync: bool) {
+        let mode = choose_present_mode(vsync, &self.present_modes, self.config.present_mode);
+        if mode != self.config.present_mode {
+            self.config.present_mode = mode;
+            self.reconfigure = true;
+        }
     }
 
     pub fn acquire(&mut self, size: PhysicalSize<u32>) -> Acquire {
@@ -265,5 +301,44 @@ impl Gpu {
             submit,
             present: start.elapsed(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::choose_present_mode;
+    use wgpu::PresentMode;
+
+    #[test]
+    fn requested_mode_when_supported() {
+        let modes = [PresentMode::AutoVsync, PresentMode::Immediate];
+        assert_eq!(
+            choose_present_mode(true, &modes, PresentMode::Immediate),
+            PresentMode::AutoVsync
+        );
+        assert_eq!(
+            choose_present_mode(false, &modes, PresentMode::AutoVsync),
+            PresentMode::Immediate
+        );
+    }
+
+    #[test]
+    fn falls_back_to_first_supported_mode() {
+        assert_eq!(
+            choose_present_mode(false, &[PresentMode::AutoVsync], PresentMode::Immediate),
+            PresentMode::AutoVsync
+        );
+        assert_eq!(
+            choose_present_mode(true, &[PresentMode::Immediate], PresentMode::AutoVsync),
+            PresentMode::Immediate
+        );
+    }
+
+    #[test]
+    fn keeps_current_mode_when_no_modes_reported() {
+        assert_eq!(
+            choose_present_mode(true, &[], PresentMode::Immediate),
+            PresentMode::Immediate
+        );
     }
 }
