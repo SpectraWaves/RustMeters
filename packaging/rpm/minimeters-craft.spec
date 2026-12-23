@@ -13,6 +13,12 @@
 # `cargo vendor` (scripts/make-source-tarball.sh --vendor does this) and
 # commit the generated .cargo/config.toml into the tarball.
 
+# The release profile strips debuginfo (strip = "debuginfo" in Cargo.toml),
+# so there is no debuginfo to split out. Without this, Fedora's
+# find-debuginfo generates an empty debugsourcefiles.list and rpmbuild
+# fails with "Empty %files file .../debugsourcefiles.list".
+%global debug_package %{nil}
+
 Name:           minimeters-craft
 Version:        0.1.0
 Release:        1%{?dist}
@@ -25,7 +31,7 @@ Source0:        https://github.com/SpectraWaves/minimeters-craft/archive/refs/ta
 
 BuildRequires:  cargo
 BuildRequires:  rust
-BuildRequires:  pkgconf-pkgconfig
+BuildRequires:  pkgconf-pkg-config
 BuildRequires:  alsa-lib-devel
 BuildRequires:  wayland-devel
 BuildRequires:  libxkbcommon-devel

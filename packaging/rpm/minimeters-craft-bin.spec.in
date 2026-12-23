@@ -4,6 +4,12 @@
 # @VERSION@ / @RELEASE@ below, and runs `rpmbuild -bb`.
 # For a from-source Fedora/RHEL build use minimeters-craft.spec instead.
 
+# The prebuilt binary is stripped (profile.release strip = "debuginfo"), so
+# there is no debuginfo to split out. Without this, Fedora's find-debuginfo
+# generates an empty debugsourcefiles.list and rpmbuild fails with
+# "Empty %files file .../debugsourcefiles.list".
+%global debug_package %{nil}
+
 Name:           minimeters-craft
 Version:        @VERSION@
 Release:        @RELEASE@%{?dist}
