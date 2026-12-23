@@ -646,6 +646,7 @@ dependencies = [
  "egui",
  "egui-wgpu",
  "egui-winit",
+ "png",
  "pollster",
  "render-engine",
  "tracing",
