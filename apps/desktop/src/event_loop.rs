@@ -87,6 +87,7 @@ impl App {
             )
             .map_err(|e| e.to_string())?,
         );
+        self.session.expect_initial_resize(init_size.height);
         let mut gpu = Gpu::new(&window, self.proxy.clone())?;
         self.session.sync_display(&window, &mut gpu, false);
         if !self.options.smoke {
@@ -276,14 +277,26 @@ impl ApplicationHandler<Fault> for App {
                     let (ui_w, ui_h) = self.session.display.to_ui_points(size.width, size.height);
                     if self.session.settings.floating {
                         // Dynamic resize: store the size the user actually
-                        // dragged to (width always; height only while the
-                        // compact bar is showing, so the settings drawer
-                        // height is not saved as the bar height).
-                        self.session.settings.strip_width =
-                            ui_w.clamp(app_config::ResolvedDpi::MIN_BAR_W, 16384);
-                        if !self.session.is_expanded() && !self.session.is_dragging() {
-                            self.session.settings.strip_height =
-                                ui_h.clamp(app_config::ResolvedDpi::MIN_BAR_H, 8192);
+                        // dragged to (width when unreserved; height only while
+                        // the compact bar is showing and no programmatic
+                        // resize/tiling transition is in flight, so drawer or
+                        // compositor-tiled heights are never saved as the bar height).
+                        let record = self.session.note_resize_event(window, size);
+                        if record {
+                            let record_w = !self.session.settings.reserve_screen;
+                            if self.session.is_expanded() {
+                                if record_w {
+                                    self.session.settings.strip_width =
+                                        ui_w.clamp(app_config::ResolvedDpi::MIN_BAR_W, 16384);
+                                }
+                            } else {
+                                if record_w {
+                                    self.session.settings.strip_width =
+                                        ui_w.clamp(app_config::ResolvedDpi::MIN_BAR_W, 16384);
+                                }
+                                self.session.settings.strip_height =
+                                    ui_h.clamp(app_config::ResolvedDpi::MIN_BAR_H, 8192);
+                            }
                         }
                     } else {
                         self.session.settings.width =
@@ -308,15 +321,18 @@ impl ApplicationHandler<Fault> for App {
             }
             WindowEvent::CursorMoved { .. } | WindowEvent::CursorLeft { .. } => {
                 self.session.on_drag_finished(window, gpu, false);
+                self.session.on_resize_finished(false);
             }
             WindowEvent::MouseInput {
                 state: winit::event::ElementState::Released,
                 ..
             } => {
                 self.session.on_drag_finished(window, gpu, true);
+                self.session.on_resize_finished(true);
             }
             WindowEvent::Focused(false) => {
                 self.session.on_drag_finished(window, gpu, true);
+                self.session.on_resize_finished(true);
                 if self.session.settings.floating && self.session.settings.is_pinned() {
                     window.set_window_level(winit::window::WindowLevel::AlwaysOnTop);
                 }

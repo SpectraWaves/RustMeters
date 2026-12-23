@@ -64,8 +64,18 @@ pub fn resize_borders(ui: &mut Ui, screen: Rect, action: &mut Option<Action>) {
         ),
     ];
 
-    let pointer = ui.ctx().pointer_hover_pos();
-    let pressed = ui.input(|i| i.pointer.primary_pressed());
+    let (hover, press_origin, pressed) = ui.input(|i| {
+        (
+            i.pointer.hover_pos(),
+            i.pointer.press_origin(),
+            i.pointer.primary_pressed(),
+        )
+    });
+    let pointer = if pressed {
+        press_origin.or(hover)
+    } else {
+        hover
+    };
     for (dir, rect, cursor) in zones {
         if pointer.is_some_and(|p| rect.contains(p)) {
             ui.ctx().set_cursor_icon(cursor);

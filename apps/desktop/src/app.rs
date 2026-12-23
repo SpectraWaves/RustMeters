@@ -26,6 +26,17 @@ pub struct FrameOutcome {
     pub quit: bool,
 }
 
+#[derive(Clone, Copy)]
+struct ResizeState {
+    edge: Option<ResizeEdge>,
+    started_at: Instant,
+    last_event_at: Instant,
+    start_width: u32,
+    last_width: u32,
+    last_height: u32,
+    resizes: u32,
+}
+
 pub struct Session {
     dock: window_dock::Dock,
     pub settings: Settings,
@@ -46,6 +57,12 @@ pub struct Session {
     was_expanded: bool,
     was_floating: bool,
     saved_dock_y: Option<i32>,
+    awaiting_bar_size: Option<(u32, Instant)>,
+    pending_move_monitor: Option<String>,
+    move_seq: u64,
+    last_known_size: Option<(u32, u32)>,
+    drawer_height_override: Option<u32>,
+    resizing: Option<ResizeState>,
     last_monitor: Option<MonitorInfo>,
     last_zoom: f32,
     dragging: bool,
@@ -301,6 +318,12 @@ impl Session {
             was_expanded: false,
             was_floating,
             saved_dock_y: None,
+            awaiting_bar_size: None,
+            pending_move_monitor: None,
+            move_seq: 0,
+            last_known_size: None,
+            drawer_height_override: None,
+            resizing: None,
             last_monitor: None,
             last_zoom: 1.0,
             dragging: false,
@@ -338,6 +361,157 @@ impl Session {
 
     pub fn is_dragging(&self) -> bool {
         self.dragging
+    }
+
+    pub fn expect_initial_resize(&mut self, phys_h: u32) {
+        if self.settings.floating {
+            self.expect_bar_height(phys_h, Duration::from_secs(2));
+        }
+    }
+
+    fn begin_resize(&mut self, window: &Window, edge: Option<ResizeEdge>) {
+        let size = window.inner_size();
+        let now = Instant::now();
+        self.awaiting_bar_size = None;
+        self.resizing = Some(ResizeState {
+            edge,
+            started_at: now,
+            last_event_at: now,
+            start_width: size.width,
+            last_width: size.width,
+            last_height: size.height,
+            resizes: 0,
+        });
+        self.dock.set_paused(true);
+    }
+
+    pub fn note_resize_event(&mut self, window: &Window, size: PhysicalSize<u32>) -> bool {
+        let now = Instant::now();
+        if let Some(state) = &mut self.resizing {
+            state.last_event_at = now;
+            state.last_width = size.width;
+            state.last_height = size.height;
+            state.resizes = state.resizes.saturating_add(1);
+            if self.is_expanded() {
+                self.drawer_height_override = Some(size.height);
+            }
+            return true;
+        }
+        // Compositor-driven interactive resize (e.g. Hyprland Super + Right-Click)
+        // does not fire Action::Resize; pause dock IPC so it does not fight the drag.
+        if self.settings.floating && self.settings.reserve_screen && !self.is_awaiting_resize() {
+            let start_width = self.last_known_size.map_or(size.width, |(w, _)| w);
+            self.resizing = Some(ResizeState {
+                edge: None,
+                started_at: now,
+                last_event_at: now,
+                start_width,
+                last_width: size.width,
+                last_height: size.height,
+                resizes: 1,
+            });
+            self.dock.set_paused(true);
+            if self.is_expanded() {
+                self.drawer_height_override = Some(size.height);
+            }
+            return true;
+        }
+        self.last_known_size = Some((size.width, size.height));
+        self.should_record_strip_resize(window, size)
+    }
+
+    pub fn on_resize_finished(&mut self, force: bool) {
+        let Some(state) = self.resizing else {
+            return;
+        };
+        if !force
+            && state.resizes == 0
+            && state.started_at.elapsed() < Duration::from_millis(120)
+        {
+            return;
+        }
+        self.finish_resize(state);
+    }
+
+    fn poll_resize_timeout(&mut self) {
+        let Some(state) = self.resizing else {
+            return;
+        };
+        if state.last_event_at.elapsed() >= Duration::from_millis(350) {
+            self.finish_resize(state);
+        }
+    }
+
+    fn finish_resize(&mut self, state: ResizeState) {
+        self.resizing = None;
+        self.last_known_size = Some((state.last_width, state.last_height));
+        self.dock.set_paused(false);
+        if self.settings.floating && self.settings.reserve_screen {
+            let (ui_w, ui_h) = self
+                .display
+                .to_ui_points(state.last_width, state.last_height);
+            let narrowed_explicit = matches!(
+                state.edge,
+                Some(
+                    ResizeEdge::West
+                        | ResizeEdge::East
+                        | ResizeEdge::NorthWest
+                        | ResizeEdge::NorthEast
+                        | ResizeEdge::SouthWest
+                        | ResizeEdge::SouthEast
+                )
+            ) && {
+                let tol = ((24.0 * self.display.effective_scale).round() as u32).max(24);
+                state.last_width.saturating_add(tol) < state.start_width
+            };
+            let narrowed_external = state.edge.is_none() && state.resizes >= 2 && {
+                let tol = ((64.0 * self.display.effective_scale).round() as u32).max(64);
+                state.last_width.saturating_add(tol) < state.start_width
+            };
+            if narrowed_explicit || narrowed_external {
+                self.settings.dock_configured = true;
+                self.settings.reserve_screen = false;
+                self.settings.strip_width =
+                    ui_w.clamp(app_config::ResolvedDpi::MIN_BAR_W, 16384);
+                if !self.is_expanded() {
+                    self.settings.strip_height =
+                        ui_h.clamp(app_config::ResolvedDpi::MIN_BAR_H, 8192);
+                }
+                self.pending_move_monitor = None;
+                self.dock.release_keep_floating(self.settings.strip_pin);
+            }
+        }
+    }
+
+    fn expect_bar_height(&mut self, phys_h: u32, window: Duration) {
+        self.awaiting_bar_size = Some((phys_h, Instant::now() + window));
+    }
+
+    pub fn is_awaiting_resize(&mut self) -> bool {
+        if let Some((_, until)) = self.awaiting_bar_size
+            && Instant::now() >= until
+        {
+            self.awaiting_bar_size = None;
+        }
+        self.awaiting_bar_size.is_some()
+    }
+
+    pub fn should_record_strip_resize(&mut self, window: &Window, size: PhysicalSize<u32>) -> bool {
+        if self.is_expanded() || self.is_dragging() {
+            return false;
+        }
+        if let Some((target_ph, until)) = self.awaiting_bar_size {
+            let tol = ((2.0 * window.scale_factor()).ceil() as u32).max(2);
+            if size.height.abs_diff(target_ph) <= tol {
+                self.awaiting_bar_size = None;
+                return false;
+            }
+            if Instant::now() < until {
+                return false;
+            }
+            self.awaiting_bar_size = None;
+        }
+        true
     }
 
     /// Resolve display DPI before window creation so frame 0 already has the
@@ -475,6 +649,9 @@ impl Session {
             let (fw, fh) = next.fit_studio_window(self.settings.width, self.settings.height);
             next.to_physical(fw, fh, gpu.max_texture_dim)
         };
+        if self.settings.floating && !self.is_expanded() {
+            self.expect_bar_height(ph, Duration::from_millis(1500));
+        }
         let _ = inner_size_writer.request_inner_size(PhysicalSize::new(pw, ph));
     }
 
@@ -537,10 +714,15 @@ impl Session {
                 self.settings.strip_height = fh;
                 self.display.to_physical(fw, fh, max_tex)
             };
-            let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
-            // Keep the user's position; only nudge the window back inside the
-            // monitor if the fitted size would otherwise leave it off-screen.
-            self.clamp_window_to_monitor(window, pw as i32, ph as i32);
+            if !self.is_expanded() {
+                self.expect_bar_height(ph, Duration::from_millis(1500));
+            }
+            if !(cfg!(target_os = "linux") && self.settings.reserve_screen) {
+                let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
+                // Keep the user's position; only nudge the window back inside the
+                // monitor if the fitted size would otherwise leave it off-screen.
+                self.clamp_window_to_monitor(window, pw as i32, ph as i32);
+            }
         } else {
             let (fw, fh) = self
                 .display
@@ -914,6 +1096,12 @@ impl Session {
             self.was_floating = floating;
             self.was_expanded = expanded;
             self.saved_dock_y = None;
+            self.drawer_height_override = None;
+            self.resizing = None;
+            self.dock.set_paused(false);
+            if !floating {
+                self.dock.release_restore();
+            }
             self.apply_window(window, max_tex);
             self.request_fitted_window_size(window, max_tex);
             return;
@@ -921,34 +1109,42 @@ impl Session {
 
         if floating && expanded != self.was_expanded {
             self.was_expanded = expanded;
+            self.drawer_height_override = None;
             let d = self.display;
             if expanded {
                 let (ew, eh) =
                     d.fit_expanded_drawer(self.settings.strip_width, self.settings.strip_height);
                 self.settings.strip_width = ew;
                 let (pw, ph) = d.to_physical(ew, eh, max_tex);
-                if let Ok(outer) = window.outer_position() {
-                    let mon_bottom = d.origin_y + d.phys_height as i32 - d.taskbar_px();
-                    if outer.y + ph as i32 > mon_bottom {
-                        self.saved_dock_y = Some(outer.y);
-                        let new_y = (mon_bottom - ph as i32).max(d.origin_y);
-                        // Only the Y moves (to keep the taller drawer on
-                        // screen); X stays where the user put the window.
-                        window.set_outer_position(PhysicalPosition::new(outer.x, new_y));
+                if cfg!(target_os = "linux") && self.settings.reserve_screen {
+                    self.expect_bar_height(ph, Duration::from_millis(1500));
+                } else {
+                    if let Ok(outer) = window.outer_position() {
+                        let mon_bottom = d.origin_y + d.phys_height as i32 - d.taskbar_px();
+                        if outer.y + ph as i32 > mon_bottom {
+                            self.saved_dock_y = Some(outer.y);
+                            let new_y = (mon_bottom - ph as i32).max(d.origin_y);
+                            // Only the Y moves (to keep the taller drawer on
+                            // screen); X stays where the user put the window.
+                            window.set_outer_position(PhysicalPosition::new(outer.x, new_y));
+                        }
                     }
+                    let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
                 }
-                let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
             } else {
                 let (fw, fh) =
                     d.fit_compact_bar(self.settings.strip_width, self.settings.strip_height);
                 self.settings.strip_width = fw;
                 self.settings.strip_height = fh;
                 let (pw, ph) = d.to_physical(fw, fh, max_tex);
-                let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
-                if let Some(saved_y) = self.saved_dock_y.take()
-                    && let Ok(outer) = window.outer_position()
-                {
-                    window.set_outer_position(PhysicalPosition::new(outer.x, saved_y));
+                self.expect_bar_height(ph, Duration::from_millis(1500));
+                if !(cfg!(target_os = "linux") && self.settings.reserve_screen) {
+                    let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
+                    if let Some(saved_y) = self.saved_dock_y.take()
+                        && let Ok(outer) = window.outer_position()
+                    {
+                        window.set_outer_position(PhysicalPosition::new(outer.x, saved_y));
+                    }
                 }
             }
         }
@@ -958,6 +1154,7 @@ impl Session {
         let Some(target) = window.available_monitors().nth(index) else {
             return;
         };
+        let target_name = target.name();
         let mon = monitor_info_from_handle(Some(target), None);
         self.last_monitor = Some(mon);
         self.display = mon.resolve(self.settings.dpi_mode, self.settings.ui_scale);
@@ -966,7 +1163,8 @@ impl Session {
         self.apply_window(window, gpu.max_texture_dim);
         // Keep the user's resized size on the new monitor (only re-clamped
         // to fit it); this explicit action only changes which monitor the
-        // window is placed on, docking it at that monitor's top-left.
+        // window is placed on, docking it at that monitor's top-left (or its
+        // reserved edge when Auto Split is active).
         let (fit_w, fit_h) = if self.is_expanded() {
             self.display
                 .fit_expanded_drawer(self.settings.strip_width, self.settings.strip_height)
@@ -979,15 +1177,42 @@ impl Session {
         };
         self.settings.strip_width = fit_w;
         let (pw, ph) = self.display.to_physical(fit_w, fit_h, gpu.max_texture_dim);
+        if !self.is_expanded() {
+            self.expect_bar_height(ph, Duration::from_millis(1500));
+        }
         self.dragging = false;
         self.drag_moved = false;
         self.drag_started_at = None;
         gpu.mark_reconfigure();
-        window.set_outer_position(PhysicalPosition::new(
-            self.display.origin_x,
-            self.display.origin_y,
-        ));
-        let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
+        if self.settings.reserve_screen && self.settings.floating {
+            if let Some(name) = target_name {
+                self.pending_move_monitor = Some(name);
+                self.move_seq = self.move_seq.wrapping_add(1);
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                window.set_outer_position(PhysicalPosition::new(
+                    self.display.origin_x,
+                    self.display.origin_y,
+                ));
+                let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
+            }
+            return;
+        }
+        match self
+            .dock
+            .move_to_monitor(target_name.as_deref(), pw, ph, self.settings.strip_pin)
+        {
+            Ok(true) => {}
+            Ok(false) => {
+                window.set_outer_position(PhysicalPosition::new(
+                    self.display.origin_x,
+                    self.display.origin_y,
+                ));
+                let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
+            }
+            Err(e) => self.message(e),
+        }
     }
 
     fn reposition(&mut self, window: &Window, max_tex: u32, target: RepositionTarget) {
@@ -1035,6 +1260,53 @@ impl Session {
                 d.to_physical(fit_w, fit_h, max_tex)
             }
         };
+        if !expanded {
+            self.expect_bar_height(ph, Duration::from_millis(1500));
+        }
+
+        // Preserve active screen reservation for sizing presets (e.g. Auto Fit
+        // inside Settings -> Appearance -> Monitor).
+        if self.settings.reserve_screen
+            && matches!(
+                target,
+                RepositionTarget::CompactDefault
+                    | RepositionTarget::FitMonitor
+                    | RepositionTarget::FullWidth
+            )
+        {
+            #[cfg(not(target_os = "linux"))]
+            let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
+            return;
+        }
+
+        self.settings.dock_configured = true;
+        self.settings.reserve_screen = false;
+        self.dock.release_keep_floating(self.settings.strip_pin);
+
+        let anchor = match target {
+            RepositionTarget::Top
+            | RepositionTarget::CompactDefault
+            | RepositionTarget::FitMonitor => window_dock::Anchor::Top,
+            RepositionTarget::TopLeft => window_dock::Anchor::TopLeft,
+            RepositionTarget::TopRight => window_dock::Anchor::TopRight,
+            RepositionTarget::Bottom => window_dock::Anchor::Bottom,
+            RepositionTarget::BottomLeft => window_dock::Anchor::BottomLeft,
+            RepositionTarget::BottomRight => window_dock::Anchor::BottomRight,
+            RepositionTarget::Center => window_dock::Anchor::Center,
+            RepositionTarget::FullWidth => window_dock::Anchor::FullWidth,
+        };
+        match self
+            .dock
+            .reposition_floating(anchor, pw, ph, self.settings.strip_pin)
+        {
+            Ok(true) => return,
+            Ok(false) => {}
+            Err(e) => {
+                self.message(e);
+                return;
+            }
+        }
+
         let _ = window.request_inner_size(PhysicalSize::new(pw, ph));
 
         let cur = window.outer_position().ok();
@@ -1116,24 +1388,43 @@ impl Session {
             Action::Drag => {
                 self.settings.dock_configured = true;
                 self.settings.reserve_screen = false;
-                self.dock.release();
+                self.dock.release_keep_floating(self.settings.strip_pin);
+                let _ = self.dock.ensure_floating(self.settings.strip_pin);
                 self.dragging = true;
                 self.drag_moved = false;
                 self.drag_started_at = Some(Instant::now());
                 let _ = window.drag_window();
             }
             Action::Resize(edge) => {
-                let _ = window.drag_resize_window(to_resize_direction(edge));
+                if self.settings.floating
+                    && self.settings.reserve_screen
+                    && matches!(edge, ResizeEdge::West | ResizeEdge::East)
+                {
+                    self.settings.dock_configured = true;
+                    self.settings.reserve_screen = false;
+                    self.pending_move_monitor = None;
+                    self.dock.release_keep_floating(self.settings.strip_pin);
+                }
+                if self.settings.floating
+                    && !self.settings.reserve_screen
+                    && let Err(e) = self.dock.ensure_floating(self.settings.strip_pin)
+                {
+                    self.message(e);
+                }
+                self.begin_resize(window, Some(edge));
+                if let Err(e) = window.drag_resize_window(to_resize_direction(edge)) {
+                    if let Some(state) = self.resizing {
+                        self.finish_resize(state);
+                    }
+                    self.message(e.to_string());
+                }
             }
             Action::Minimize => {
-                self.dock.release();
+                self.dock.release_keep_floating(self.settings.strip_pin);
                 window.set_minimized(true);
             }
             Action::Quit => return Ok(true),
             Action::Reposition(target) => {
-                self.settings.dock_configured = true;
-                self.settings.reserve_screen = false;
-                self.dock.release();
                 self.reposition(window, gpu.max_texture_dim, target);
             }
             Action::CheckForUpdates => self.spawn_update_check(true),
@@ -1398,20 +1689,53 @@ impl Session {
             delay = Duration::ZERO;
         }
         self.sync_window_geometry(window, gpu.max_texture_dim);
+        self.poll_resize_timeout();
         let reserve = self.settings.reserve_screen
             && self.settings.floating
             && !window.is_minimized().unwrap_or(false);
-        let height =
-            (self.settings.strip_height as f32 * self.display.effective_scale).round() as u32;
-        if let Err(e) = self
-            .dock
-            .sync(window, reserve, self.settings.dock_bottom, height)
-        {
-            self.settings.reserve_screen = false;
-            self.message(e);
-        }
         if reserve {
-            delay = delay.min(Duration::from_millis(500));
+            let height =
+                (self.settings.strip_height as f32 * self.display.effective_scale).round() as u32;
+            let visible = if self.is_expanded() {
+                if let Some(override_h) = self.drawer_height_override {
+                    override_h.max(height)
+                } else {
+                    let (ew, eh) = self
+                        .display
+                        .fit_expanded_drawer(self.settings.strip_width, self.settings.strip_height);
+                    self.display
+                        .to_physical(ew, eh, gpu.max_texture_dim)
+                        .1
+                        .max(height)
+                }
+            } else {
+                height
+            };
+            if let Err(e) = self.dock.sync(
+                window,
+                true,
+                self.settings.dock_bottom,
+                height,
+                visible,
+                self.pending_move_monitor.as_deref(),
+                self.move_seq,
+            ) {
+                self.settings.reserve_screen = false;
+                self.pending_move_monitor = None;
+                self.message(e);
+            } else {
+                delay = delay.min(if self.resizing.is_some() {
+                    Duration::from_millis(100)
+                } else {
+                    Duration::from_millis(500)
+                });
+            }
+        } else if self.settings.floating {
+            self.pending_move_monitor = None;
+            self.dock.release_keep_floating(self.settings.strip_pin);
+        } else {
+            self.pending_move_monitor = None;
+            self.dock.release_restore();
         }
         self.fps_live =
             status.state != State::Error && (self.active || status.state != State::Stopped);

@@ -15,19 +15,24 @@ use wayland_protocols_wlr::layer_shell::v1::client::{
 pub(super) struct Reservation {
     conn: Connection,
     queue: EventQueue<State>,
+    compositor: wl_compositor::WlCompositor,
+    shell: shell::ZwlrLayerShellV1,
     state: State,
+    current: Option<(String, bool, u32)>,
 }
 struct State {
     outputs: Vec<(wl_output::WlOutput, String)>,
     surface: Option<wl_surface::WlSurface>,
     layer: Option<layer::ZwlrLayerSurfaceV1>,
-    shm: Option<wl_shm::WlShm>,
+    shm: wl_shm::WlShm,
     buffer: Option<wl_buffer::WlBuffer>,
+    buffer_size: Option<(u32, u32)>,
+    retired: Vec<wl_buffer::WlBuffer>,
     error: Option<String>,
     configured: bool,
 }
 impl Reservation {
-    pub fn new(name: &str, bottom: bool, height: u32) -> Result<Self, String> {
+    pub fn connect() -> Result<Self, String> {
         let conn = Connection::connect_to_env().map_err(|e| e.to_string())?;
         let (globals, mut queue) =
             registry_queue_init::<State>(&conn).map_err(|e| e.to_string())?;
@@ -44,8 +49,10 @@ impl Reservation {
             outputs: vec![],
             surface: None,
             layer: None,
-            shm: Some(shm),
+            shm,
             buffer: None,
+            buffer_size: None,
+            retired: vec![],
             error: None,
             configured: false,
         };
@@ -59,17 +66,69 @@ impl Reservation {
             }
         }
         queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
-        let output = state
+        Ok(Self {
+            conn,
+            queue,
+            compositor,
+            shell,
+            state,
+            current: None,
+        })
+    }
+    #[cfg(test)]
+    pub fn new(name: &str, bottom: bool, height: u32) -> Result<Self, String> {
+        let mut reservation = Self::connect()?;
+        reservation.update(name, bottom, height)?;
+        Ok(reservation)
+    }
+    pub fn update(&mut self, name: &str, bottom: bool, height: u32) -> Result<(), String> {
+        if self
+            .current
+            .as_ref()
+            .is_some_and(|(n, b, h)| n == name && *b == bottom && *h == height)
+            && self.state.layer.is_some()
+        {
+            return Ok(());
+        }
+        // Resize in place when edge and output are unchanged to avoid flicker.
+        if self
+            .current
+            .as_ref()
+            .is_some_and(|(n, b, _)| n == name && *b == bottom)
+            && let (Some(layer), Some(surface)) =
+                (self.state.layer.as_ref(), self.state.surface.as_ref())
+        {
+            layer.set_size(0, height);
+            layer.set_exclusive_zone(height as i32);
+            surface.commit();
+            self.conn.flush().map_err(|e| e.to_string())?;
+            self.queue
+                .roundtrip(&mut self.state)
+                .map_err(|e| e.to_string())?;
+            if let Some(e) = self.state.error.take() {
+                return Err(e);
+            }
+            self.current = Some((name.to_owned(), bottom, height));
+            return Ok(());
+        }
+        self.clear()?;
+        if !self.state.outputs.iter().any(|(_, n)| n == name) {
+            // Re-scan Wayland globals in case an output was hotplugged.
+            *self = Self::connect()?;
+        }
+        let output = self
+            .state
             .outputs
             .iter()
             .find(|(_, n)| n == name)
             .map(|(o, _)| o)
             .ok_or_else(|| format!("Wayland output {name} not found"))?;
-        let surface = compositor.create_surface(&qh, ());
-        let region = compositor.create_region(&qh, ());
+        let qh = self.queue.handle();
+        let surface = self.compositor.create_surface(&qh, ());
+        let region = self.compositor.create_region(&qh, ());
         surface.set_input_region(Some(&region));
         region.destroy();
-        let layer = shell.get_layer_surface(
+        let layer = self.shell.get_layer_surface(
             &surface,
             Some(output),
             shell::Layer::Top,
@@ -89,20 +148,62 @@ impl Reservation {
         layer.set_size(0, height);
         layer.set_exclusive_zone(height as i32);
         layer.set_keyboard_interactivity(layer::KeyboardInteractivity::None);
-        state.layer = Some(layer);
-        state.surface = Some(surface);
-        state.surface.as_ref().unwrap().commit();
-        queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
-        if let Some(e) = state.error.take() {
+        self.state.configured = false;
+        self.state.layer = Some(layer);
+        self.state.surface = Some(surface);
+        self.state.surface.as_ref().unwrap().commit();
+        self.queue
+            .roundtrip(&mut self.state)
+            .map_err(|e| e.to_string())?;
+        if let Some(e) = self.state.error.take() {
             return Err(e);
         }
-        if !state.configured {
+        if !self.state.configured {
             return Err("Layer-shell did not configure the reservation".into());
         }
-        conn.flush().map_err(|e| e.to_string())?;
+        self.conn.flush().map_err(|e| e.to_string())?;
         // Ensure the reservation has reached the compositor before reading its geometry.
-        queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
-        Ok(Self { conn, queue, state })
+        self.queue
+            .roundtrip(&mut self.state)
+            .map_err(|e| e.to_string())?;
+        if let Some(e) = self.state.error.take() {
+            return Err(e);
+        }
+        self.current = Some((name.to_owned(), bottom, height));
+        Ok(())
+    }
+    fn destroy_objects(&mut self) {
+        if let Some(layer) = self.state.layer.take() {
+            layer.destroy();
+        }
+        if let Some(surface) = self.state.surface.take() {
+            surface.destroy();
+        }
+        if let Some(buffer) = self.state.buffer.take() {
+            buffer.destroy();
+        }
+        for buffer in self.state.retired.drain(..) {
+            buffer.destroy();
+        }
+        self.state.buffer_size = None;
+        self.state.configured = false;
+        self.current = None;
+    }
+    fn clear(&mut self) -> Result<(), String> {
+        let had_objects = self.state.layer.is_some() || self.state.surface.is_some();
+        self.destroy_objects();
+        if had_objects {
+            self.conn.flush().map_err(|e| e.to_string())?;
+            // Wait for the compositor to drop the old exclusive zone before
+            // creating a replacement on the same connection.
+            self.queue
+                .roundtrip(&mut self.state)
+                .map_err(|e| e.to_string())?;
+            if let Some(e) = self.state.error.take() {
+                return Err(e);
+            }
+        }
+        Ok(())
     }
     pub fn pump(&mut self) -> Result<(), String> {
         self.queue
@@ -135,13 +236,12 @@ impl Reservation {
 }
 impl Drop for Reservation {
     fn drop(&mut self) {
-        if let Some(layer) = self.state.layer.take() {
-            layer.destroy();
-        }
-        if let Some(surface) = self.state.surface.take() {
-            surface.destroy();
-        }
+        let had_objects = self.state.layer.is_some() || self.state.surface.is_some();
+        self.destroy_objects();
         let _ = self.conn.flush();
+        if had_objects && self.state.error.is_none() {
+            let _ = self.queue.roundtrip(&mut self.state);
+        }
     }
 }
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
@@ -171,6 +271,22 @@ impl Dispatch<wl_output::WlOutput, ()> for State {
         }
     }
 }
+impl Dispatch<wl_buffer::WlBuffer, ()> for State {
+    fn event(
+        state: &mut Self,
+        buffer: &wl_buffer::WlBuffer,
+        event: wl_buffer::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if matches!(event, wl_buffer::Event::Release)
+            && let Some(idx) = state.retired.iter().position(|b| b == buffer)
+        {
+            state.retired.swap_remove(idx).destroy();
+        }
+    }
+}
 impl Dispatch<layer::ZwlrLayerSurfaceV1, ()> for State {
     fn event(
         state: &mut Self,
@@ -187,6 +303,18 @@ impl Dispatch<layer::ZwlrLayerSurfaceV1, ()> for State {
                 height,
             } => {
                 layer.ack_configure(serial);
+                let Some(surface) = state.surface.as_ref() else {
+                    return;
+                };
+                if state.buffer_size == Some((width, height))
+                    && let Some(buffer) = state.buffer.as_ref()
+                {
+                    surface.attach(Some(buffer), 0, 0);
+                    surface.damage_buffer(0, 0, width as i32, height as i32);
+                    surface.commit();
+                    state.configured = true;
+                    return;
+                }
                 let build = || -> Result<wl_buffer::WlBuffer, String> {
                     let bytes = width
                         .checked_mul(height)
@@ -195,12 +323,7 @@ impl Dispatch<layer::ZwlrLayerSurfaceV1, ()> for State {
                         .ok_or("Invalid reservation dimensions")?;
                     let file = tempfile::tempfile().map_err(|e| e.to_string())?;
                     file.set_len(bytes as u64).map_err(|e| e.to_string())?;
-                    let pool =
-                        state
-                            .shm
-                            .as_ref()
-                            .unwrap()
-                            .create_pool(file.as_fd(), bytes as i32, qh, ());
+                    let pool = state.shm.create_pool(file.as_fd(), bytes as i32, qh, ());
                     let buffer = pool.create_buffer(
                         0,
                         width as i32,
@@ -215,13 +338,13 @@ impl Dispatch<layer::ZwlrLayerSurfaceV1, ()> for State {
                 };
                 match build() {
                     Ok(buffer) => {
-                        let surface = state.surface.as_ref().unwrap();
                         surface.attach(Some(&buffer), 0, 0);
                         surface.damage_buffer(0, 0, width as i32, height as i32);
                         surface.commit();
                         if let Some(old) = state.buffer.replace(buffer) {
-                            old.destroy();
+                            state.retired.push(old);
                         }
+                        state.buffer_size = Some((width, height));
                         state.configured = true;
                     }
                     Err(e) => state.error = Some(e),
@@ -239,7 +362,6 @@ delegate_noop!(State:ignore wl_surface::WlSurface);
 delegate_noop!(State:ignore wl_region::WlRegion);
 delegate_noop!(State:ignore wl_shm::WlShm);
 delegate_noop!(State:ignore wl_shm_pool::WlShmPool);
-delegate_noop!(State:ignore wl_buffer::WlBuffer);
 delegate_noop!(State:ignore shell::ZwlrLayerShellV1);
 
 #[test]
