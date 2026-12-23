@@ -1680,6 +1680,9 @@ impl Session {
                 } else if prev.is_pinned() != self.settings.is_pinned() {
                     self.apply_window(window, gpu.max_texture_dim);
                 }
+                if prev.vsync != self.settings.vsync {
+                    gpu.set_vsync(self.settings.vsync);
+                }
             }
             delay = Duration::ZERO;
         }
