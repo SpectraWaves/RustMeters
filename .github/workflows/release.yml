@@ -1,68 +1,72 @@
 name: Windows package
-# workflow_dispatch = dry build + artifacts only.
-# Push tag vX.Y.Z = build, sign manifest, publish GitHub Release (the
-# in-app updater reads latest.json from that release; see
-# docs/operations/release-assets.md). Tag syncs the version first.
+
+# workflow_dispatch = dry build; tag vX.Y.Z = sign the manifest and publish.
+# The updater reads latest.json from the release (docs/operations/release-assets.md).
 on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+
 permissions:
   contents: read
+
+# Releases must never be cancelled mid-publish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   audit:
     uses: ./.github/workflows/dependency-audit.yml
-  package:
+
+  build:
     needs: audit
+    uses: ./.github/workflows/windows-build.yml
+    with:
+      package: true
+      installer: true
+      upload: true
+
+  linux:
+    needs: audit
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/linux-packaging.yml
+
+  publish:
+    needs: [build, linux]
+    if: github.ref_type == 'tag'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    # The signing secret lives only in this environment-protected job;
+    # the build job above never touches it.
+    environment: release
     permissions:
-      contents: write # only used by the tag publish step
-    env:
-      GH_TOKEN: ${{ github.token }}
+      contents: write # only used by the publish steps below
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - name: Resolve version
-        id: ver
-        shell: pwsh
-        run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            $v = $env:GITHUB_REF_NAME.TrimStart('v')
-          } else {
-            $line = Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1
-            $v = $line.Matches[0].Groups[1].Value
-          }
-          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "bad version '$v'" }
-          "version=$v" >> $env:GITHUB_OUTPUT
-          "prerelease=$($v.Contains('-'))" >> $env:GITHUB_OUTPUT
-      - name: Sync version into Cargo.toml + Inno defines
-        if: github.ref_type == 'tag'
-        shell: pwsh
-        run: ./scripts/sync-version.ps1 -Version ${{ steps.ver.outputs.version }}
-      - shell: pwsh
-        run: ./scripts/test.ps1
-      - shell: pwsh
-        run: ./scripts/build.ps1 -Package
-      # Optional Inno Setup installer next to the .zip. Non-fatal locally;
-      # the guard step below makes tag releases fail without it instead.
-      - name: Install Inno Setup
-        continue-on-error: true
-        shell: pwsh
-        run: choco install innosetup --yes --no-progress
-      - name: Build Inno Setup installer
-        continue-on-error: true
-        shell: pwsh
-        run: ./scripts/build.ps1 -Installer
-      - name: Guard installer + portable artifacts for tag releases
-        if: github.ref_type == 'tag'
-        shell: pwsh
-        run: |
-          $v = '${{ steps.ver.outputs.version }}'
-          foreach ($name in @("RustMeters-$v-setup.exe", "RustMeters-$v-windows-x86_64.zip")) {
-            if (!(Test-Path -LiteralPath "dist/$name")) { throw "missing release artifact: dist/$name" }
-          }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: windows-dist
+          path: dist
+      - name: Download Linux packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: rustmeters-*
+          path: dist-linux
+          merge-multiple: true
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            dist/*.exe
+            dist/*.zip
+            dist-linux/*
       - name: Install pinned official minisign
-        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           $zip = Join-Path $env:RUNNER_TEMP 'minisign.zip'
@@ -74,16 +78,29 @@ jobs:
           Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'minisign') -Force
           "MINISIGN=$env:RUNNER_TEMP\minisign\minisign-win64\x86_64\minisign.exe" >> $env:GITHUB_ENV
       - name: Generate manifest
-        if: github.ref_type == 'tag'
         shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          $channel = if ('${{ steps.ver.outputs.prerelease }}' -eq 'True') { 'prerelease' } else { 'stable' }
-          ./scripts/make-manifest.ps1 -Version ${{ steps.ver.outputs.version }} -Channel $channel
+          $channel = if ($env:VERSION.Contains('-')) { 'prerelease' } else { 'stable' }
+          ./scripts/make-manifest.ps1 -Version $env:VERSION -Channel $channel
+      - name: Guard release artifacts
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $manifest = if ($env:VERSION.Contains('-')) { 'latest-beta.json' } else { 'latest.json' }
+          foreach ($name in @("RustMeters-$env:VERSION-setup.exe", "RustMeters-$env:VERSION-windows-x86_64.zip", $manifest)) {
+            if (!(Test-Path -LiteralPath "dist/$name")) { throw "missing release artifact: dist/$name" }
+          }
+          if (!(Get-ChildItem -LiteralPath dist-linux -File -ErrorAction SilentlyContinue)) {
+            throw "missing Linux packages in dist-linux"
+          }
       - name: Sign manifest and self-verify
-        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           if (!$env:MINISIGN_SECRET_KEY) { throw 'MINISIGN_SECRET_KEY secret is not set (see docs/operations/signing-keys.md)' }
           $utf8 = [Text.UTF8Encoding]::new($false)
@@ -91,21 +108,41 @@ jobs:
           [IO.File]::WriteAllText($key, $env:MINISIGN_SECRET_KEY, $utf8)
           $pub = Join-Path $env:RUNNER_TEMP 'minisign.pub'
           [IO.File]::WriteAllText($pub, "untrusted comment: minisign public key: 917D9C468209BC84`nRWSEvAmCRpx9kaHFdekwJZQkYEYfs691S6eq78OSAX2Zpxsr5evM03+7`n", $utf8)
-          $manifest = if ('${{ steps.ver.outputs.prerelease }}' -eq 'True') { 'dist/latest-beta.json' } else { 'dist/latest.json' }
+          $manifest = if ($env:VERSION.Contains('-')) { 'dist/latest-beta.json' } else { 'dist/latest.json' }
           & $env:MINISIGN -Sm $manifest -s $key
           if ($LASTEXITCODE -ne 0) { throw 'manifest signing failed' }
           & $env:MINISIGN -V -p $pub -x "$manifest.minisig" -m $manifest
           if ($LASTEXITCODE -ne 0) { throw 'manifest self-verify failed' }
-      - name: Publish GitHub Release
-        if: github.ref_type == 'tag'
+      # Draft first, verify every asset landed, publish last so the updater
+      # never sees latest.json before the files it points at.
+      - name: Create draft release, verify assets, publish
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          $args = @('release', 'create', $env:GITHUB_REF_NAME, 'dist/*', '--title', "RustMeters $env:GITHUB_REF_NAME", '--generate-notes')
-          if ('${{ steps.ver.outputs.prerelease }}' -eq 'True') { $args += '--prerelease' }
-          gh @args
-          if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: RustMeters-windows-x86_64
-          path: dist/*
-          if-no-files-found: error
+          $tag = $env:GITHUB_REF_NAME
+          $manifestName = if ($env:VERSION.Contains('-')) { 'latest-beta.json' } else { 'latest.json' }
+          $files = @(Get-ChildItem -LiteralPath dist -File |
+            Where-Object { $_.Name -ne $manifestName -and $_.Name -ne "$manifestName.minisig" } |
+            ForEach-Object { $_.FullName })
+          $files += @(Get-ChildItem -LiteralPath dist-linux -File | ForEach-Object { $_.FullName })
+          $files += (Resolve-Path "dist/$manifestName").Path
+          $files += (Resolve-Path "dist/$manifestName.minisig").Path
+          gh release view $tag --json isDraft 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'gh release upload failed' }
+          } else {
+            $createArgs = @('release', 'create', $tag, @files, '--title', "RustMeters $tag", '--generate-notes', '--draft')
+            if ($env:VERSION.Contains('-')) { $createArgs += '--prerelease' }
+            gh @createArgs
+            if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
+          }
+          $remote = @(gh release view $tag --json assets --jq '.assets[].name')
+          if ($LASTEXITCODE -ne 0) { throw 'could not list release assets' }
+          foreach ($file in $files) {
+            if ($remote -notcontains (Split-Path -LiteralPath $file -Leaf)) { throw "asset missing on release: $file" }
+          }
+          gh release edit $tag --draft=false
+          if ($LASTEXITCODE -ne 0) { throw 'publishing the release failed' }
