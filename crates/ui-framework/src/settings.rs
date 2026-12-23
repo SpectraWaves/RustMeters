@@ -121,6 +121,7 @@ pub fn show(ui: &mut Ui, s: &mut Settings) {
             ui.selectable_value(&mut s.fps, fps, fps.to_string());
         }
         ui.checkbox(&mut s.always_on_top, t.pin_on_top);
+        ui.checkbox(&mut s.vsync, t.vsync);
     });
     ui.separator();
     ui.checkbox(&mut a.extended, t.stereo_scope_loudness);
