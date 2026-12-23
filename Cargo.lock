@@ -1689,16 +1689,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "minimeters-vst3"
-version = "0.1.0"
-dependencies = [
- "audio-core",
- "libloading 0.9.1",
- "plugin-bridge",
- "vst3",
-]
-
-[[package]]
 name = "minisign"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2925,6 +2915,16 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "untrusted",
+]
+
+[[package]]
+name = "rustmeters-vst3"
+version = "0.1.0"
+dependencies = [
+ "audio-core",
+ "libloading 0.9.1",
+ "plugin-bridge",
+ "vst3",
 ]
 
 [[package]]
