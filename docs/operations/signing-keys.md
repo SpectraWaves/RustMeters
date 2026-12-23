@@ -6,9 +6,11 @@ verifies the signature using the **public key embedded in the binary**
 ## Where the keys are located
 | Artifact | Location | Notes |
 |---------|--------|---------|
-| Private key | `%USERPROFILE%\.minimeters-craft-signing\minisign.key` (maintainer’s machine) | Outside the repo; default user ACL. **Do not commit; do not sync to the cloud.** |
-| Public key | `%USERPROFILE%\.minimeters-craft-signing\minisign.pub` + constant in `verify.rs` | May be public; standard minisign `.pub` file |
+| Private key | `%USERPROFILE%\.rustmeters-signing\minisign.key` (maintainer’s machine) | Outside the repo; default user ACL. **Do not commit; do not sync to the cloud.** |
+| Public key | `%USERPROFILE%\.rustmeters-signing\minisign.pub` + constant in `verify.rs` | May be public; standard minisign `.pub` file |
 | CI copy | GitHub Secrets: `MINISIGN_SECRET_KEY` (contents of `minisign.key`) | Used by `release.yml` during publication; not displayed in logs |
+
+> Note: the `.rustmeters-signing\` folder above is the new name — rename the existing `.minimeters-craft-signing\` folder on the maintainer machine to match.
 
 Both files are in the standard minisign format, so the official
 `minisign` binary (jedisct1/minisign, installed on CI via Chocolatey) can sign/verify

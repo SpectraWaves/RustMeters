@@ -5,7 +5,7 @@
 ## Root tree
 
 ```text
-minimeters-opensource/
+rustmeters/
 ├── README.md
 ├── Cargo.toml
 ├── Cargo.lock

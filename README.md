@@ -1,4 +1,4 @@
-# Minimeters Craft - Rust Audio Meter
+# RustMeters - Rust Audio Meter
 
 Native real-time audio metering application for Windows, written in Rust. It captures system output (WASAPI loopback) or a device input (CPAL), analyzes audio on the CPU, and renders meters on the GPU with wgpu.
 
@@ -27,19 +27,19 @@ Or use the scripts in `scripts/` (`build.ps1`, `test.ps1`, `benchmark.ps1`).
 
 ## Windows installer (Inno Setup)
 
-An Inno Setup script is provided at `packaging/windows/minimeters-craft.iss`.
+An Inno Setup script is provided at `packaging/windows/rustmeters.iss`.
 Build the Windows binary first, then compile the installer
 (requires [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
 
 ```powershell
 .\scripts\build.ps1            # builds target\release\desktop.exe
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\minimeters-craft.iss
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\rustmeters.iss
 # or both steps at once (locates ISCC.exe automatically):
 .\scripts\build.ps1 -Installer
 ```
 
-Output: `dist\MiniMetersCraft-0.1.0-setup.exe`. The installed executable
-is named `MiniMetersCraft.exe`. Without Inno Setup, `scripts\build.ps1 -Package`
+Output: `dist\RustMeters-0.1.0-setup.exe`. The installed executable
+is named `RustMeters.exe`. Without Inno Setup, `scripts\build.ps1 -Package`
 still produces the portable `.zip` archive via `packaging\windows\package.ps1`.
 
 ## Linux packages
@@ -54,7 +54,7 @@ scripts/package-linux.sh --format all   # artifacts in dist/
 ```
 
 From-source distro recipes are in `packaging/` (`arch/PKGBUILD`,
-`debian/debian/`, `rpm/minimeters-craft.spec`) — see
+`debian/debian/`, `rpm/rustmeters.spec`) — see
 `packaging/README.md` for per-distro build/install instructions.
 
 ## Updating

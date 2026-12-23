@@ -198,7 +198,7 @@ pub fn paint_link_icon(p: &Painter, r: Rect, color: Color32) {
     );
 }
 
-/// Compact flat selection pill matching MiniMeters Settings (e.g. `Left`, `Multi-Band`, `Direct`).
+/// Compact flat selection pill matching RustMeters Settings (e.g. `Left`, `Multi-Band`, `Direct`).
 pub fn pill(ui: &mut Ui, selected: bool, label: &str, pal: ThemePalette) -> Response {
     let font = FontId::monospace(11.5);
     let galley = ui
@@ -259,7 +259,7 @@ pub fn grid_pill(
     response
 }
 
-/// Sleek iOS/MiniMeters dark pill toggle switch (for Loop / Timecode Overlay).
+/// Sleek iOS/RustMeters dark pill toggle switch (for Loop / Timecode Overlay).
 pub fn toggle_switch(ui: &mut Ui, on: &mut bool, enabled: bool, pal: ThemePalette) -> Response {
     let desired = vec2(32.0, 17.0);
     let sense = if enabled {
@@ -321,7 +321,7 @@ fn rgb_dark_track(c: Color32) -> Color32 {
     )
 }
 
-/// Custom MiniMeters Speed slider with accent numeric pill handle (`[1.00] ━━━━━━━━`).
+/// Custom RustMeters Speed slider with accent numeric pill handle (`[1.00] ━━━━━━━━`).
 pub fn speed_slider(
     ui: &mut Ui,
     speed: &mut f32,
