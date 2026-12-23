@@ -270,7 +270,7 @@ pkgrel=$RELEASE
 pkgdesc="Native real-time audio metering: spectrum, waveform, VU and loudness (LUFS)"
 arch=('$PKG_ARCH')
 url="https://github.com/SpectraWaves/rustmeters"
-license=('Apache-2.0')
+license=('AGPL-3.0-only')
 depends=('glibc' 'gcc-libs' 'alsa-lib' 'wayland' 'libxkbcommon')
 optdepends=('pulseaudio: pactl/parec for PulseAudio and PipeWire-Pulse monitor capture'
             'pipewire: pw-cli/pw-record for native PipeWire monitor capture'

@@ -14,7 +14,7 @@ Name:           rustmeters
 Version:        @VERSION@
 Release:        @RELEASE@%{?dist}
 Summary:        Native real-time audio metering application (prebuilt binary)
-License:        Apache-2.0
+License:        AGPL-3.0-only
 URL:            https://github.com/SpectraWaves/rustmeters
 Source0:        rustmeters-stage.tar.gz
 

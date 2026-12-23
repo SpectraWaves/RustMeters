@@ -1381,54 +1381,55 @@ impl Controls {
         if !self.show_licenses {
             return;
         }
-        let response =
-            egui::Modal::new(egui::Id::unique("about_application"))
-                .frame(card_frame(pal))
-                .show(ctx, |ui| {
-                    ui.set_width((ctx.content_rect().width() - 64.).clamp(120., 520.));
-                    let mut close = false;
-                    ui.horizontal(|ui| {
-                        ui.heading(t.about);
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            close = ui.button("×").on_hover_text(t.close_about).clicked();
-                        });
+        let response = egui::Modal::new(egui::Id::unique("about_application"))
+            .frame(card_frame(pal))
+            .show(ctx, |ui| {
+                ui.set_width((ctx.content_rect().width() - 64.).clamp(120., 520.));
+                let mut close = false;
+                ui.horizontal(|ui| {
+                    ui.heading(t.about);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        close = ui.button("×").on_hover_text(t.close_about).clicked();
                     });
-                    ui.label(RichText::new("RustMeters").strong().color(pal.accent));
-                    ui.monospace(format!("{} {}", t.version_label, env!("CARGO_PKG_VERSION")));
-                    ui.label("SpectraWaves");
-                    ui.separator();
-                    ScrollArea::vertical()
-                        .id_salt("about_license_scroll")
-                        .max_height((ctx.content_rect().height() - 210.).clamp(30., 340.))
-                        .show(ui, |ui| {
-                            ui.label(RichText::new("Apache License 2.0").strong());
-                            ui.label(t.licensed_under);
-                            ui.hyperlink_to(t.view_license_github,
-                            "https://github.com/SpectraWaves/rustmeters?tab=Apache-2.0-1-ov-file");
-                            ui.hyperlink_to(
-                                t.source_code_link,
-                                "https://github.com/SpectraWaves/rustmeters",
-                            );
-                            ui.add_space(8.);
-                            egui::CollapsingHeader::new(t.full_license_text).show(ui, |ui| {
-                                ui.add(
-                                    egui::Label::new(include_str!(
-                                        "../../../assets/licenses/project-APACHE-2.0.txt"
-                                    ))
-                                    .wrap()
-                                    .selectable(true),
-                                );
-                            });
-                            ui.separator();
-                            ui.label(RichText::new(t.third_party).strong());
-                            ui.label(t.built_with);
-                            ui.label(t.embedded_fonts);
-                            ui.label(t.third_party_note);
-                        });
-                    ui.add_space(6.);
-                    close |= ui.button(t.close).clicked();
-                    close
                 });
+                ui.label(RichText::new("RustMeters").strong().color(pal.accent));
+                ui.monospace(format!("{} {}", t.version_label, env!("CARGO_PKG_VERSION")));
+                ui.label("SpectraWaves");
+                ui.separator();
+                ScrollArea::vertical()
+                    .id_salt("about_license_scroll")
+                    .max_height((ctx.content_rect().height() - 210.).clamp(30., 340.))
+                    .show(ui, |ui| {
+                        ui.label(RichText::new("GNU AGPL v3.0 (AGPL-3.0-only)").strong());
+                        ui.label(t.licensed_under);
+                        ui.hyperlink_to(
+                            t.view_license_github,
+                            "https://github.com/SpectraWaves/rustmeters/blob/main/LICENSE",
+                        );
+                        ui.hyperlink_to(
+                            t.source_code_link,
+                            "https://github.com/SpectraWaves/rustmeters",
+                        );
+                        ui.add_space(8.);
+                        egui::CollapsingHeader::new(t.full_license_text).show(ui, |ui| {
+                            ui.add(
+                                egui::Label::new(include_str!(
+                                    "../../../assets/licenses/project-AGPL-3.0-only.txt"
+                                ))
+                                .wrap()
+                                .selectable(true),
+                            );
+                        });
+                        ui.separator();
+                        ui.label(RichText::new(t.third_party).strong());
+                        ui.label(t.built_with);
+                        ui.label(t.embedded_fonts);
+                        ui.label(t.third_party_note);
+                    });
+                ui.add_space(6.);
+                close |= ui.button(t.close).clicked();
+                close
+            });
         if response.inner || response.should_close() {
             self.show_licenses = false;
         }

@@ -6,7 +6,7 @@ arch="$(uname -m)"
 bundle="dist/RustMetersTap.vst3"
 mkdir -p "$bundle/Contents/$arch-linux" "$bundle/Contents/Resources/licenses"
 install -m755 "${CARGO_TARGET_DIR:-target}/release/librustmeters_vst3.so" "$bundle/Contents/$arch-linux/RustMetersTap.so"
-cp LICENSE "$bundle/Contents/Resources/licenses/PROJECT-APACHE-2.0.txt"
+cp LICENSE "$bundle/Contents/Resources/licenses/PROJECT-AGPL-3.0-only.txt"
 cargo metadata --locked --format-version 1 --filter-platform "$(rustc -vV | sed -n 's/^host: //p')" | python3 -c '
 import json,sys,pathlib,shutil
 root=pathlib.Path("dist/RustMetersTap.vst3/Contents/Resources/licenses")

@@ -83,3 +83,9 @@ manager (`apt`/`dnf`/`pacman`) as usual.
 - `docs/research/` — DSP, FFT, capture, and rendering research
 - `docs/dependencies/` — library catalog, compatibility, and license audit
 - `docs/benchmarks/` — benchmark plans and gates
+
+## License
+
+Copyright (C) 2026 SpectraWaves.
+
+This project is licensed under the **GNU Affero General Public License v3.0 only (`AGPL-3.0-only`)**. See [LICENSE](LICENSE) for the full license text.

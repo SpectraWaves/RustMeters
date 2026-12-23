@@ -12,7 +12,7 @@ try {
     $licenses = Join-Path $bundle 'Contents/Resources/licenses'
     New-Item -ItemType Directory -Force $binary,$licenses | Out-Null
     Copy-Item -LiteralPath (Join-Path $meta.target_directory 'release/rustmeters_vst3.dll') -Destination (Join-Path $binary 'RustMetersTap.vst3') -Force
-    Copy-Item -LiteralPath 'LICENSE' -Destination (Join-Path $licenses 'PROJECT-APACHE-2.0.txt') -Force
+    Copy-Item -LiteralPath 'LICENSE' -Destination (Join-Path $licenses 'PROJECT-AGPL-3.0-only.txt') -Force
     foreach ($name in @('vst3','com-scrape-types','rtrb')) {
         $package = $meta.packages | Where-Object name -eq $name
         $source = Split-Path -Parent $package.manifest_path

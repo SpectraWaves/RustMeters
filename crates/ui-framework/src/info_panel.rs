@@ -1342,11 +1342,11 @@ pub(super) fn footer_control(t: &Strings, lang: Language, ctl: FooterControl) ->
         ),
         (Language::Id, FooterControl::Licenses) => (
             "Lisensi Sumber Terbuka",
-            "Membuka jendela informasi versi, lisensi Apache 2.0 proyek, dan kredit pustaka pihak ketiga.",
+            "Membuka jendela informasi versi, lisensi AGPL-3.0-only proyek, dan kredit pustaka pihak ketiga.",
         ),
         (Language::En, FooterControl::Licenses) => (
             "Open Source Licenses",
-            "Opens the About modal with app version, Apache 2.0 license text, and third-party notices.",
+            "Opens the About modal with app version, AGPL-3.0-only license text, and third-party notices.",
         ),
     };
     HoverInfo {

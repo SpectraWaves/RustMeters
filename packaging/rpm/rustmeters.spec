@@ -24,7 +24,7 @@ Version:        0.5.1
 Release:        1%{?dist}
 Summary:        Native real-time audio metering application
 
-License:        Apache-2.0
+License:        AGPL-3.0-only
 URL:            https://github.com/SpectraWaves/rustmeters
 # Releases are expected as git tags "v0.5.1" matching Cargo.toml.
 Source0:        https://github.com/SpectraWaves/rustmeters/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz

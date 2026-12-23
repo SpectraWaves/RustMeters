@@ -3,6 +3,7 @@ name = "desktop"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 default-run = "desktop"
 
 [dependencies]
