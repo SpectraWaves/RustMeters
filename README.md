@@ -57,6 +57,14 @@ From-source distro recipes are in `packaging/` (`arch/PKGBUILD`,
 `debian/debian/`, `rpm/minimeters-craft.spec`) — see
 `packaging/README.md` for per-distro build/install instructions.
 
+## Updating
+
+Windows builds check GitHub Releases for a newer version on startup
+(download in the background, restart to install; portable and Inno
+installs are both handled). Disable with `--no-update-check` or the
+toggle in Settings. Linux builds update through the distro package
+manager (`apt`/`dnf`/`pacman`) as usual.
+
 ## Project structure
 
 - `apps/desktop` — desktop executable
