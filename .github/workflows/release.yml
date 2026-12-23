@@ -1,6 +1,12 @@
 name: Windows package
+# workflow_dispatch = dry build + artifacts only.
+# Push tag vX.Y.Z = build, sign manifest, publish GitHub Release (the
+# in-app updater reads latest.json from that release; see
+# docs/operations/release-assets.md). Tag syncs the version first.
 on:
   workflow_dispatch:
+  push:
+    tags: ["v*"]
 permissions:
   contents: read
 jobs:
@@ -10,14 +16,35 @@ jobs:
     needs: audit
     runs-on: windows-latest
     timeout-minutes: 45
+    permissions:
+      contents: write # only used by the tag publish step
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          } else {
+            $line = Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1
+            $v = $line.Matches[0].Groups[1].Value
+          }
+          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "bad version '$v'" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "prerelease=$($v.Contains('-'))" >> $env:GITHUB_OUTPUT
+      - name: Sync version into Cargo.toml + Inno defines
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: ./scripts/sync-version.ps1 -Version ${{ steps.ver.outputs.version }}
       - shell: pwsh
         run: ./scripts/test.ps1
       - shell: pwsh
         run: ./scripts/build.ps1 -Package
-      # Optional Inno Setup installer next to the .zip. Non-fatal: if
-      # Inno Setup cannot be installed the .zip artifact still uploads.
+      # Optional Inno Setup installer next to the .zip. Non-fatal locally;
+      # the guard step below makes tag releases fail without it instead.
       - name: Install Inno Setup
         continue-on-error: true
         shell: pwsh
@@ -26,6 +53,57 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: ./scripts/build.ps1 -Installer
+      - name: Guard installer + portable artifacts for tag releases
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          foreach ($name in @("MiniMetersCraft-$v-setup.exe", "RustAudioMeter-$v-windows-x86_64.zip")) {
+            if (!(Test-Path -LiteralPath "dist/$name")) { throw "missing release artifact: dist/$name" }
+          }
+      - name: Install pinned official minisign
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'minisign.zip'
+          Invoke-WebRequest -Uri 'https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip' -OutFile $zip
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne 'c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9') {
+            throw "minisign zip hash mismatch: $hash"
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'minisign') -Force
+          "MINISIGN=$env:RUNNER_TEMP\minisign\minisign-win64\x86_64\minisign.exe" >> $env:GITHUB_ENV
+      - name: Generate manifest
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $channel = if ('${{ steps.ver.outputs.prerelease }}' -eq 'True') { 'prerelease' } else { 'stable' }
+          ./scripts/make-manifest.ps1 -Version ${{ steps.ver.outputs.version }} -Channel $channel
+      - name: Sign manifest and self-verify
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          if (!$env:MINISIGN_SECRET_KEY) { throw 'MINISIGN_SECRET_KEY secret is not set (see docs/operations/signing-keys.md)' }
+          $utf8 = [Text.UTF8Encoding]::new($false)
+          $key = Join-Path $env:RUNNER_TEMP 'minisign.key'
+          [IO.File]::WriteAllText($key, $env:MINISIGN_SECRET_KEY, $utf8)
+          $pub = Join-Path $env:RUNNER_TEMP 'minisign.pub'
+          [IO.File]::WriteAllText($pub, "untrusted comment: minisign public key: 917D9C468209BC84`nRWSEvAmCRpx9kaHFdekwJZQkYEYfs691S6eq78OSAX2Zpxsr5evM03+7`n", $utf8)
+          $manifest = if ('${{ steps.ver.outputs.prerelease }}' -eq 'True') { 'dist/latest-beta.json' } else { 'dist/latest.json' }
+          & $env:MINISIGN -Sm $manifest -s $key
+          if ($LASTEXITCODE -ne 0) { throw 'manifest signing failed' }
+          & $env:MINISIGN -V -p $pub -x "$manifest.minisig" -m $manifest
+          if ($LASTEXITCODE -ne 0) { throw 'manifest self-verify failed' }
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $args = @('release', 'create', $env:GITHUB_REF_NAME, 'dist/*', '--title', "MiniMeters Craft $env:GITHUB_REF_NAME", '--generate-notes')
+          if ('${{ steps.ver.outputs.prerelease }}' -eq 'True') { $args += '--prerelease' }
+          gh @args
+          if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: RustAudioMeter-windows-x86_64
