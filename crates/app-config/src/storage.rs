@@ -36,6 +36,10 @@ impl Store {
         Self(root.into())
     }
 
+    pub fn root(&self) -> &Path {
+        &self.0
+    }
+
     pub fn load(&self) -> Result<Settings, Error> {
         match read(&self.0.join("settings.toml")) {
             Err(Error::Io(e)) if e.kind() == io::ErrorKind::NotFound => {
