@@ -1,10 +1,17 @@
 name: Linux packaging
-# Builds native packages for the three major distro families in their own
-# containers: Arch (.pkg.tar.zst), Debian/Ubuntu (.deb), Fedora/RHEL (.rpm).
-# See packaging/README.md. Trigger manually or on packaging/script changes.
+
+# Native packages in pinned distro containers: Arch, Debian, Fedora.
+# See packaging/README.md. Also runs from release.yml on tags.
 on:
   workflow_dispatch:
+  workflow_call:
   push:
+    paths:
+      - 'packaging/**'
+      - 'scripts/package-linux.sh'
+      - 'scripts/make-source-tarball.sh'
+      - '.github/workflows/linux-packaging.yml'
+  pull_request:
     paths:
       - 'packaging/**'
       - 'scripts/package-linux.sh'
@@ -15,77 +22,72 @@ permissions:
   contents: read
 
 jobs:
-  arch:
-    name: Arch package
+  package:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    container: archlinux:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Arch package
+            format: arch
+            # Pinned snapshots keep distro builds reproducible; bump the
+            # digest deliberately instead of tracking a moving tag.
+            image: archlinux@sha256:ff915a70e9b20e35d4bd0b596df4d5955ad252c3df03b9fcc8f71890ea5ae334
+            install: |
+              pacman -Syu --noconfirm
+              pacman -S --noconfirm base-devel cargo pkgconf alsa-lib wayland libxkbcommon librsvg git
+            artifact: rustmeters-arch
+            artifact_path: dist/*.pkg.tar.*
+          - name: Debian package
+            format: deb
+            image: debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+            install: |
+              apt-get update
+              apt-get install -y curl ca-certificates gcc pkg-config libasound2-dev libwayland-dev libxkbcommon-dev librsvg2-bin dpkg-dev
+            artifact: rustmeters-debian
+            artifact_path: dist/*.deb
+          - name: Fedora package
+            format: rpm
+            image: fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+            install: |
+              dnf install -y curl ca-certificates gcc pkgconf-pkg-config alsa-lib-devel wayland-devel libxkbcommon-devel librsvg2-tools desktop-file-utils rpm-build
+            artifact: rustmeters-rpm
+            artifact_path: dist/*.rpm
+    container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Install build dependencies
-        run: |
-          pacman -Syu --noconfirm
-          pacman -S --noconfirm base-devel cargo pkgconf alsa-lib \
-            wayland libxkbcommon librsvg git
-      - name: Build .pkg.tar.zst (makepkg cannot run as root)
-        run: |
-          useradd -m builder
-          chown -R builder "$GITHUB_WORKSPACE"
-          runuser -u builder -- bash scripts/package-linux.sh --format arch
-      - uses: actions/upload-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          name: rustmeters-arch
-          path: dist/*.pkg.tar.*
-          if-no-files-found: error
-
-  debian:
-    name: Debian package
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    container: debian:trixie
-    steps:
-      - uses: actions/checkout@v4
+          persist-credentials: false
       - name: Install build dependencies
-        run: |
-          apt-get update
-          apt-get install -y curl ca-certificates gcc pkg-config libasound2-dev \
-            libwayland-dev libxkbcommon-dev librsvg2-bin dpkg-dev
-      # Distro cargo (1.85 in trixie) is too old for this workspace and
-      # ignores rust-toolchain.toml; install the pinned toolchain instead.
+        env:
+          INSTALL: ${{ matrix.install }}
+        run: bash -c "$INSTALL"
+      # Arch rolls its own cargo and builds as the unprivileged builder
+      # user, so the rustup-based steps below only apply to deb/rpm.
       - name: Install pinned Rust toolchain
-        uses: dtolnay/rust-toolchain@master
+        if: matrix.format != 'arch'
+        uses: ./.github/actions/rust-toolchain
+      - name: Cache Rust dependencies and build artifacts
+        if: matrix.format != 'arch'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          toolchain: "1.100.1"
-      - name: Build .deb
-        run: bash scripts/package-linux.sh --format deb
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rustmeters-debian
-          path: dist/*.deb
-          if-no-files-found: error
-
-  fedora:
-    name: Fedora/RHEL package
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    container: fedora:latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install build dependencies
+          key: linux-packaging-${{ matrix.format }}
+      - name: Build package
+        env:
+          FORMAT: ${{ matrix.format }}
         run: |
-          dnf install -y curl ca-certificates gcc pkgconf-pkg-config alsa-lib-devel \
-            wayland-devel libxkbcommon-devel librsvg2-tools \
-            desktop-file-utils rpm-build
-      # Distro cargo lags the pinned toolchain this workspace needs, so
-      # install the pinned one instead of the distro cargo/rust packages.
-      - name: Install pinned Rust toolchain
-        uses: dtolnay/rust-toolchain@master
+          if [ "$FORMAT" = "arch" ]; then
+            useradd -m builder
+            chown -R builder "$GITHUB_WORKSPACE"
+            runuser -u builder -- bash scripts/package-linux.sh --format arch
+          else
+            bash scripts/package-linux.sh --format "$FORMAT"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          toolchain: "1.100.1"
-      - name: Build .rpm
-        run: bash scripts/package-linux.sh --format rpm
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rustmeters-rpm
-          path: dist/*.rpm
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact_path }}
           if-no-files-found: error
+          retention-days: 30
