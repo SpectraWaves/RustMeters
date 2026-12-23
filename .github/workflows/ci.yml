@@ -20,3 +20,5 @@ jobs:
     uses: ./.github/workflows/windows-build.yml
     with:
       package: true
+      installer: true
+      upload: true

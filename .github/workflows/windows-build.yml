@@ -79,32 +79,48 @@ jobs:
       - name: Check all workspace targets and tests
         shell: pwsh
         run: ./scripts/test.ps1
+      - name: Install Inno Setup
+        if: inputs.installer
+        shell: pwsh
+        run: |
+          $iscc = @(
+            (Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
+            (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+          ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+          if (!$iscc) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed ($LASTEXITCODE)" }
+          }
       - name: Build Windows application
         shell: pwsh
         env:
           PACKAGE: ${{ inputs.package }}
+          INSTALLER: ${{ inputs.installer }}
         run: |
-          if ($env:PACKAGE -eq 'true') { ./scripts/build.ps1 -Package } else { ./scripts/build.ps1 }
-      # Installer failures stay non-fatal outside tag releases; the guard
-      # below turns a missing installer into a hard failure on tags.
-      - name: Install Inno Setup
-        if: inputs.installer
-        continue-on-error: ${{ github.ref_type != 'tag' }}
-        shell: pwsh
-        run: choco install innosetup --yes --no-progress
-      - name: Build Inno Setup installer
-        if: inputs.installer
-        continue-on-error: ${{ github.ref_type != 'tag' }}
-        shell: pwsh
-        run: ./scripts/build.ps1 -Installer
-      - name: Guard installer and portable artifacts for tag releases
-        if: github.ref_type == 'tag' && inputs.installer
+          if ($env:PACKAGE -eq 'true' -and $env:INSTALLER -eq 'true') {
+            ./scripts/build.ps1 -Package -Installer
+          } elseif ($env:PACKAGE -eq 'true') {
+            ./scripts/build.ps1 -Package
+          } elseif ($env:INSTALLER -eq 'true') {
+            ./scripts/build.ps1 -Installer
+          } else {
+            ./scripts/build.ps1
+          }
+      - name: Guard installer and portable artifacts
+        if: inputs.installer || inputs.package
         shell: pwsh
         env:
           VERSION: ${{ steps.ver.outputs.version }}
+          PACKAGE: ${{ inputs.package }}
+          INSTALLER: ${{ inputs.installer }}
         run: |
-          foreach ($name in @("RustMeters-$env:VERSION-setup.exe", "RustMeters-$env:VERSION-windows-x86_64.zip")) {
-            if (!(Test-Path -LiteralPath "dist/$name")) { throw "missing release artifact: dist/$name" }
+          if ($env:INSTALLER -eq 'true' -and !(Test-Path -LiteralPath "dist/RustMeters-$env:VERSION-setup.exe")) {
+            throw "missing release artifact: dist/RustMeters-$env:VERSION-setup.exe"
+          }
+          if ($env:PACKAGE -eq 'true' -and !(Test-Path -LiteralPath "dist/RustMeters-$env:VERSION-windows-x86_64.zip")) {
+            throw "missing release artifact: dist/RustMeters-$env:VERSION-windows-x86_64.zip"
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: inputs.upload
