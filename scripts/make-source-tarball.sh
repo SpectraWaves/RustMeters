@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # make-source-tarball.sh -- create the source tarball used by the distro
 # packaging recipes (packaging/arch/PKGBUILD local mode,
-# packaging/debian/debian/, packaging/rpm/minimeters-craft.spec).
+# packaging/debian/debian/, packaging/rpm/rustmeters.spec).
 #
 # Usage:
 #   scripts/make-source-tarball.sh [--vendor] [--orig] [--out DIR] [--version X]
@@ -10,7 +10,7 @@
 #             so the tarball can be built offline, as Fedora/RHEL and Debian
 #             archive builds require.
 #   --orig    also write the Debian orig-tarball name
-#             (minimeters-craft_<version>.orig.tar.gz), used by dpkg-buildpackage
+#             (rustmeters_<version>.orig.tar.gz), used by dpkg-buildpackage
 #             with the 3.0 (quilt) source format.
 #
 # The default tarball is taken from `git archive HEAD`, so uncommitted
@@ -51,7 +51,7 @@ fi
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
-PREFIX="minimeters-craft-$VERSION"
+PREFIX="rustmeters-$VERSION"
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   if [ -n "$(git status --porcelain)" ]; then
@@ -84,11 +84,11 @@ else
 fi
 
 if [ "$ORIG" -eq 1 ]; then
-  cp "$OUT_DIR/$PREFIX.tar.gz" "$OUT_DIR/minimeters-craft_${VERSION}.orig.tar.gz"
-  echo "Built $OUT_DIR/minimeters-craft_${VERSION}.orig.tar.gz"
+  cp "$OUT_DIR/$PREFIX.tar.gz" "$OUT_DIR/rustmeters_${VERSION}.orig.tar.gz"
+  echo "Built $OUT_DIR/rustmeters_${VERSION}.orig.tar.gz"
 fi
 
 # Next steps (see packaging/README.md):
 #   Arch:     copy PKGBUILD next to the tarball, makepkg -si
 #   Debian:   copy packaging/debian/debian/ to ./debian, dpkg-buildpackage -us -uc
-#   RPM:      rpmbuild -bb packaging/rpm/minimeters-craft.spec (SOURCES=dist/)
+#   RPM:      rpmbuild -bb packaging/rpm/rustmeters.spec (SOURCES=dist/)

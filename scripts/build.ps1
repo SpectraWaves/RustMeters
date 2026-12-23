@@ -15,9 +15,9 @@ try {
             (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
         ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
         if (!$iscc) {
-            throw 'ISCC.exe (Inno Setup 6) not found. Install Inno Setup from https://jrsoftware.org/isinfo.php and re-run, or compile packaging\windows\minimeters-craft.iss manually.'
+            throw 'ISCC.exe (Inno Setup 6) not found. Install Inno Setup from https://jrsoftware.org/isinfo.php and re-run, or compile packaging\windows\rustmeters.iss manually.'
         }
-        & $iscc ./packaging/windows/minimeters-craft.iss
+        & $iscc ./packaging/windows/rustmeters.iss
         if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compile failed' }
     }
 } finally { Pop-Location }

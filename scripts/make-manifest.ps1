@@ -11,7 +11,7 @@ param(
     [string] $OutFile,
     [string] $Notes = '',
     [switch] $Mandatory,
-    [string] $Repo = 'SpectraWaves/minimeters-craft'
+    [string] $Repo = 'SpectraWaves/rustmeters'
 )
 
 Set-StrictMode -Version Latest
@@ -53,8 +53,8 @@ $manifest = [ordered]@{
     notes = $Notes
     notes_url = "https://github.com/$Repo/releases/tag/$tag"
     assets = @(
-        (New-Asset 'inno-setup' "MiniMetersCraft-$Version-setup.exe"),
-        (New-Asset 'portable-zip' "RustAudioMeter-$Version-windows-x86_64.zip")
+        (New-Asset 'inno-setup' "RustMeters-$Version-setup.exe"),
+        (New-Asset 'portable-zip' "RustMeters-$Version-windows-x86_64.zip")
     )
 }
 

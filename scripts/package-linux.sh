@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# package-linux.sh -- build native binary packages for Minimeters Craft.
+# package-linux.sh -- build native binary packages for RustMeters.
 #
 # Builds, from an already compiled `desktop` binary, any combination of:
 #   arch  .pkg.tar.zst   (Arch Linux + derivatives: Manjaro, Garuda,
@@ -15,7 +15,7 @@
 # For from-source distro packaging use instead:
 #   packaging/arch/PKGBUILD                  (makepkg -si)
 #   packaging/debian/debian/                 (dpkg-buildpackage)
-#   packaging/rpm/minimeters-craft.spec      (rpmbuild -bb)
+#   packaging/rpm/rustmeters.spec      (rpmbuild -bb)
 # See packaging/README.md for full instructions per distro family.
 #
 # Usage:
@@ -111,44 +111,44 @@ trap 'rm -rf "$WORK"' EXIT
 STAGE="$WORK/stage"
 mkdir -p "$STAGE"
 
-install -Dm755 "$BINARY" "$STAGE/usr/bin/minimeters-craft"
-install -Dm644 packaging/linux/minimeters-craft.desktop \
-  "$STAGE/usr/share/applications/minimeters-craft.desktop"
-install -Dm644 packaging/linux/io.github.SpectraWaves.minimeters-craft.metainfo.xml \
-  "$STAGE/usr/share/metainfo/io.github.SpectraWaves.minimeters-craft.metainfo.xml"
-install -Dm644 packaging/linux/icons/minimeters-craft.svg \
-  "$STAGE/usr/share/icons/hicolor/scalable/apps/minimeters-craft.svg"
+install -Dm755 "$BINARY" "$STAGE/usr/bin/rustmeters"
+install -Dm644 packaging/linux/rustmeters.desktop \
+  "$STAGE/usr/share/applications/rustmeters.desktop"
+install -Dm644 packaging/linux/io.github.SpectraWaves.rustmeters.metainfo.xml \
+  "$STAGE/usr/share/metainfo/io.github.SpectraWaves.rustmeters.metainfo.xml"
+install -Dm644 packaging/linux/icons/rustmeters.svg \
+  "$STAGE/usr/share/icons/hicolor/scalable/apps/rustmeters.svg"
 
 # PNG icons are generated when a converter is available; the scalable SVG
 # above is always installed, and each builder drops missing sizes.
 for size in 48 128 256; do
-  png="$STAGE/usr/share/icons/hicolor/${size}x${size}/apps/minimeters-craft.png"
+  png="$STAGE/usr/share/icons/hicolor/${size}x${size}/apps/rustmeters.png"
   mkdir -p "$(dirname "$png")"
   if command -v rsvg-convert >/dev/null 2>&1; then
     rsvg-convert -w "$size" -h "$size" \
-      packaging/linux/icons/minimeters-craft.svg -o "$png"
+      packaging/linux/icons/rustmeters.svg -o "$png"
   elif command -v convert >/dev/null 2>&1; then
     convert -background none -resize "${size}x${size}" \
-      packaging/linux/icons/minimeters-craft.svg "$png"
+      packaging/linux/icons/rustmeters.svg "$png"
   else
     rmdir "$(dirname "$png")" 2>/dev/null || true
   fi
 done
 
-install -Dm644 LICENSE "$STAGE/usr/share/doc/minimeters-craft/LICENSE"
-install -Dm644 README.md "$STAGE/usr/share/doc/minimeters-craft/README.md"
+install -Dm644 LICENSE "$STAGE/usr/share/doc/rustmeters/LICENSE"
+install -Dm644 README.md "$STAGE/usr/share/doc/rustmeters/README.md"
 install -Dm644 config/default.toml \
-  "$STAGE/usr/share/minimeters-craft/default.toml"
+  "$STAGE/usr/share/rustmeters/default.toml"
 install -Dm644 config/presets/default.toml \
-  "$STAGE/usr/share/minimeters-craft/presets/default.toml"
+  "$STAGE/usr/share/rustmeters/presets/default.toml"
 install -Dm644 config/presets/analysis.toml \
-  "$STAGE/usr/share/minimeters-craft/presets/analysis.toml"
+  "$STAGE/usr/share/rustmeters/presets/analysis.toml"
 
-have_png() { [ -f "$STAGE/usr/share/icons/hicolor/$1x$1/apps/minimeters-craft.png" ]; }
+have_png() { [ -f "$STAGE/usr/share/icons/hicolor/$1x$1/apps/rustmeters.png" ]; }
 
 # --- Debian (.deb) -----------------------------------------------------------
 build_deb() {
-  local name="minimeters-craft_${VERSION}-${RELEASE}_${DEB_ARCH}.deb"
+  local name="rustmeters_${VERSION}-${RELEASE}_${DEB_ARCH}.deb"
   local out="$OUT_DIR/$name"
   local debroot="$WORK/debroot"
   rm -rf "$debroot"
@@ -160,7 +160,7 @@ build_deb() {
 
   mkdir -p "$debroot/DEBIAN"
   cat > "$debroot/DEBIAN/control" <<EOF
-Package: minimeters-craft
+Package: rustmeters
 Version: ${VERSION}-${RELEASE}
 Section: sound
 Priority: optional
@@ -170,9 +170,9 @@ Installed-Size: ${installed_size}
 Depends: libc6 (>= 2.34), libgcc-s1, libasound2t64 | libasound2
 Recommends: pulseaudio-utils, pipewire, mesa-vulkan-drivers
 Suggests: sway
-Homepage: https://github.com/SpectraWaves/minimeters-craft
+Homepage: https://github.com/SpectraWaves/rustmeters
 Description: real-time audio metering application
- Minimeters Craft is a native real-time audio metering application written
+ RustMeters is a native real-time audio metering application written
  in Rust. It captures system output (PipeWire/PulseAudio monitor source) or
  a device input (CPAL/ALSA), analyzes audio on the CPU, and renders meters
  on the GPU with wgpu.
@@ -220,12 +220,12 @@ build_rpm() {
   mkdir -p "$top"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 
   (cd "$STAGE" && tar --sort=name --owner=0 --group=0 --numeric-owner \
-     -czf "$top/SOURCES/minimeters-craft-stage.tar.gz" .)
+     -czf "$top/SOURCES/rustmeters-stage.tar.gz" .)
 
-  local spec="$WORK/minimeters-craft.spec"
+  local spec="$WORK/rustmeters.spec"
   sed -e "s/@VERSION@/$VERSION/g" -e "s/@RELEASE@/$RELEASE/g" \
       -e "s/x86_64/$RPM_ARCH/g" \
-      packaging/rpm/minimeters-craft-bin.spec.in > "$spec"
+      packaging/rpm/rustmeters-bin.spec.in > "$spec"
   # Drop %files lines for PNG sizes the converter could not produce.
   local size
   for size in 48 128 256; do
@@ -239,8 +239,8 @@ build_rpm() {
   local built
   # RPM may append a distribution suffix to Release, such as .fc45.
   built="$(find "$top/RPMS" -type f \
-    \( -name "minimeters-craft-${VERSION}-${RELEASE}.$RPM_ARCH.rpm" \
-       -o -name "minimeters-craft-${VERSION}-${RELEASE}.*.$RPM_ARCH.rpm" \) -print -quit)"
+    \( -name "rustmeters-${VERSION}-${RELEASE}.$RPM_ARCH.rpm" \
+       -o -name "rustmeters-${VERSION}-${RELEASE}.*.$RPM_ARCH.rpm" \) -print -quit)"
   [ -n "$built" ] || { echo "error: rpmbuild produced no package" >&2; return 1; }
   cp "$built" "$OUT_DIR/"
   echo "Built $OUT_DIR/$(basename "$built")"
@@ -264,12 +264,12 @@ build_arch() {
   cat > "$dir/PKGBUILD" <<EOF
 # Generated by scripts/package-linux.sh from the prebuilt binary.
 # For a from-source Arch package use packaging/arch/PKGBUILD instead.
-pkgname=minimeters-craft
+pkgname=rustmeters
 pkgver=$VERSION
 pkgrel=$RELEASE
 pkgdesc="Native real-time audio metering: spectrum, waveform, VU and loudness (LUFS)"
 arch=('$PKG_ARCH')
-url="https://github.com/SpectraWaves/minimeters-craft"
+url="https://github.com/SpectraWaves/rustmeters"
 license=('Apache-2.0')
 depends=('glibc' 'gcc-libs' 'alsa-lib' 'wayland' 'libxkbcommon')
 optdepends=('pulseaudio: pactl/parec for PulseAudio and PipeWire-Pulse monitor capture'
@@ -288,7 +288,7 @@ EOF
 
   (cd "$dir" && makepkg -f --noconfirm --nodeps --nocheck)
   local built
-  built="$(find "$dir" -maxdepth 1 -name 'minimeters-craft-*.pkg.tar.*' | head -n1)"
+  built="$(find "$dir" -maxdepth 1 -name 'rustmeters-*.pkg.tar.*' | head -n1)"
   [ -n "$built" ] || { echo "error: makepkg produced no package" >&2; return 1; }
   cp "$built" "$OUT_DIR/"
   echo "Built $OUT_DIR/$(basename "$built")"
@@ -308,7 +308,7 @@ run_format() {
 
 if [ "$FORMAT" = "all" ]; then
   for f in arch deb rpm; do
-    echo "==> format: $f (minimeters-craft $VERSION-$RELEASE, $PKG_ARCH)"
+    echo "==> format: $f (rustmeters $VERSION-$RELEASE, $PKG_ARCH)"
     # Tools for a given family may be absent on this host; skip those
     # instead of failing the whole run.
     case "$f" in
@@ -321,11 +321,11 @@ if [ "$FORMAT" = "all" ]; then
   done
   [ "$built_any" -eq 1 ] || { echo "error: no package could be built on this host" >&2; exit 1; }
 else
-  echo "==> format: $FORMAT (minimeters-craft $VERSION-$RELEASE, $PKG_ARCH)"
+  echo "==> format: $FORMAT (rustmeters $VERSION-$RELEASE, $PKG_ARCH)"
   run_format "$FORMAT" || failures=$((failures+1))
 fi
 
 [ "$failures" -eq 0 ] || { echo "error: $failures format(s) failed to build" >&2; exit 1; }
 echo "Packages in $OUT_DIR:"
-ls -1 "$OUT_DIR"/minimeters-craft_*.* "$OUT_DIR"/minimeters-craft-*.rpm \
-      "$OUT_DIR"/minimeters-craft-*.pkg.tar.* 2>/dev/null || ls -1 "$OUT_DIR"
+ls -1 "$OUT_DIR"/rustmeters_*.* "$OUT_DIR"/rustmeters-*.rpm \
+      "$OUT_DIR"/rustmeters-*.pkg.tar.* 2>/dev/null || ls -1 "$OUT_DIR"

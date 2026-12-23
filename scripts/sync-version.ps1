@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 # Syncs one version string into the two places that carry it: the workspace
 # version in Cargo.toml (source of the portable zip name via cargo metadata)
-# and the Inno Setup defines in packaging\windows\minimeters-craft.iss.
+# and the Inno Setup defines in packaging\windows\rustmeters.iss.
 # Release flow runs this with the pushed tag before building; a re-run with
 # the same version is a no-op.
 [CmdletBinding(SupportsShouldProcess)]
@@ -56,7 +56,7 @@ Set-FileVersion -Path $cargoToml `
     -Replacement ('${1}"' + $Version + '"') `
     -Label 'workspace version'
 
-$iss = Join-Path $Root 'packaging\windows\minimeters-craft.iss'
+$iss = Join-Path $Root 'packaging\windows\rustmeters.iss'
 Set-FileVersion -Path $iss `
     -Pattern '(?m)^(#define MyAppVersion )"[^"]*"' `
     -Replacement ('${1}"' + $Version + '"') `

@@ -58,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           $v = '${{ steps.ver.outputs.version }}'
-          foreach ($name in @("MiniMetersCraft-$v-setup.exe", "RustAudioMeter-$v-windows-x86_64.zip")) {
+          foreach ($name in @("RustMeters-$v-setup.exe", "RustMeters-$v-windows-x86_64.zip")) {
             if (!(Test-Path -LiteralPath "dist/$name")) { throw "missing release artifact: dist/$name" }
           }
       - name: Install pinned official minisign
@@ -100,12 +100,12 @@ jobs:
         if: github.ref_type == 'tag'
         shell: pwsh
         run: |
-          $args = @('release', 'create', $env:GITHUB_REF_NAME, 'dist/*', '--title', "MiniMeters Craft $env:GITHUB_REF_NAME", '--generate-notes')
+          $args = @('release', 'create', $env:GITHUB_REF_NAME, 'dist/*', '--title', "RustMeters $env:GITHUB_REF_NAME", '--generate-notes')
           if ('${{ steps.ver.outputs.prerelease }}' -eq 'True') { $args += '--prerelease' }
           gh @args
           if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
       - uses: actions/upload-artifact@v4
         with:
-          name: RustAudioMeter-windows-x86_64
+          name: RustMeters-windows-x86_64
           path: dist/*
           if-no-files-found: error
