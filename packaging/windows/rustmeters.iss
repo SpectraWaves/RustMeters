@@ -9,7 +9,7 @@
 ;
 ;   powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Installer
 ;
-; Output: dist\RustMeters-0.5.1-setup.exe
+; Output: dist\RustMeters-0.5.2-setup.exe
 ;
 ; Why a hand-written Inno script kept failing before this file existed:
 ; the repository had NO .iss script at all (the pre-existing Windows
@@ -26,7 +26,7 @@
 ; All paths below are therefore relative to this script's folder.
 
 #define MyAppName "RustMeters"
-#define MyAppVersion "0.5.1"
+#define MyAppVersion "0.5.2"
 #define MyAppPublisher "SpectraWaves"
 #define MyAppURL "https://github.com/SpectraWaves/rustmeters"
 
@@ -36,7 +36,7 @@
 AppId={{8015CAE1-D691-4CF8-81A1-3C47307A2F14}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-VersionInfoVersion=0.5.1.0
+VersionInfoVersion=0.5.2.0
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues

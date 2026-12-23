@@ -4,22 +4,22 @@ members = ["apps/desktop", "crates/*"]
 default-members = ["apps/desktop"]
 
 [workspace.package]
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
-app-update = { version = "0.5.1", path = "crates/app-update" }
-audio-core = { version = "0.5.1", path = "crates/audio-core" }
-audio-ipc = { version = "0.5.1", path = "crates/audio-ipc" }
-audio-capture = { version = "0.5.1", path = "crates/audio-capture" }
-dsp-core = { version = "0.5.1", path = "crates/dsp-core" }
-analysis-engine = { version = "0.5.1", path = "crates/analysis-engine" }
-render-engine = { version = "0.5.1", path = "crates/render-engine" }
-ui-framework = { version = "0.5.1", path = "crates/ui-framework" }
-app-config = { version = "0.5.1", path = "crates/app-config" }
-window-dock = { version = "0.5.1", path = "crates/window-dock" }
+app-update = { version = "0.5.2", path = "crates/app-update" }
+audio-core = { version = "0.5.2", path = "crates/audio-core" }
+audio-ipc = { version = "0.5.2", path = "crates/audio-ipc" }
+audio-capture = { version = "0.5.2", path = "crates/audio-capture" }
+dsp-core = { version = "0.5.2", path = "crates/dsp-core" }
+analysis-engine = { version = "0.5.2", path = "crates/analysis-engine" }
+render-engine = { version = "0.5.2", path = "crates/render-engine" }
+ui-framework = { version = "0.5.2", path = "crates/ui-framework" }
+app-config = { version = "0.5.2", path = "crates/app-config" }
+window-dock = { version = "0.5.2", path = "crates/window-dock" }
 cpal = "0.18.2"
 wasapi = "0.28.0"
 rtrb = "0.4.1"

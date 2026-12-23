@@ -15,7 +15,7 @@
 # and build in the extracted directory.
 
 pkgname=rustmeters
-pkgver=0.5.1
+pkgver=0.5.2
 pkgrel=1
 pkgdesc="Native real-time audio metering: spectrum, waveform, VU and loudness (LUFS)"
 arch=('x86_64')

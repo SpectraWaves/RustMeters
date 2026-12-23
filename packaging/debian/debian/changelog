@@ -1,10 +1,9 @@
-rustmeters (0.5.1-1) unstable; urgency=medium
+rustmeters (0.5.2-1) unstable; urgency=medium
 
-  * Release v0.5.1: Linux Hyprland dock reservation alignment and interactive
-    resize fixes, hover Info panel, minibar Updates tab, auto-update pipeline,
-    and RustMeters branding.
+  * Release v0.5.2: V-Sync toggle in Studio settings and minibar footer,
+    live present-mode switching, and V-Sync persistence in settings.
 
- -- SpectraWaves <spectrawaves@users.noreply.github.com>  Wed, 23 Dec 2026 17:43:15 +0700
+ -- SpectraWaves <spectrawaves@users.noreply.github.com>  Thu, 24 Dec 2026 01:30:00 +0800
 
 rustmeters (0.1.0-1) unstable; urgency=medium
 

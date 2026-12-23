@@ -7,7 +7,7 @@ license.workspace = true
 
 [dependencies]
 audio-core.workspace = true
-audio-ipc = { version = "0.5.1", path = "../audio-ipc" }
+audio-ipc = { version = "0.5.2", path = "../audio-ipc" }
 rtrb.workspace = true
 hound = { version = "3.5.1", optional = true }
 

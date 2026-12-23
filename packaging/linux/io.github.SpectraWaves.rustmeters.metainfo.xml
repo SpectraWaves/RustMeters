@@ -39,6 +39,7 @@
     <keyword>lufs</keyword>
   </keywords>
   <releases>
+    <release version="0.5.2" date="2026-12-24"/>
     <release version="0.5.1" date="2026-12-23"/>
     <release version="0.1.0" date="2026-12-21"/>
   </releases>
