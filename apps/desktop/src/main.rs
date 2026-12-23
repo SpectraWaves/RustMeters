@@ -6,6 +6,8 @@ mod diagnostics;
 mod event_loop;
 mod frame_scheduler;
 mod gpu;
+#[cfg(target_os = "linux")]
+mod linux_icon;
 mod options;
 mod timestamps;
 
