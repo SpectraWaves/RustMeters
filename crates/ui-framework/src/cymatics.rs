@@ -27,14 +27,10 @@ fn cymatics_reacts_to_side_audio_and_holds_on_repeated_frames() {
         })
         .collect();
     let ctx = egui::Context::default();
-    let paint = |state: &mut Cymatics, settings: &Settings, frame: &Snapshot| {
+    let paint = |state: &mut Cymatics, settings: &Settings, frame: &Snapshot, size: egui::Vec2| {
+        let rect = Rect::from_min_size(pos2(0., 0.), size);
         let output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            state.paint(
-                ui,
-                Rect::from_min_size(pos2(0., 0.), vec2(401., 151.)),
-                Some(frame),
-                settings,
-            );
+            state.paint(ui, rect, Some(frame), settings);
         });
         if let Some(plate) = &state.plate {
             let mut bounds = Rect::NOTHING;
@@ -47,18 +43,18 @@ fn cymatics_reacts_to_side_audio_and_holds_on_repeated_frames() {
                     }
                 }
             }
-            assert_eq!(bounds, Rect::from_min_size(pos2(0., 0.), vec2(401., 151.)));
+            assert_eq!(bounds, rect);
         }
         output.drop_without_applying_deltas();
     };
-    paint(&mut state, &settings, &frame);
+    paint(&mut state, &settings, &frame, vec2(401., 151.));
     assert_eq!(state.energy, [0.; 16]);
     settings.cymatics.channel = Channel::Side;
-    paint(&mut state, &settings, &frame);
+    paint(&mut state, &settings, &frame, vec2(401., 151.));
     assert!(state.energy.iter().any(|v| *v > 0.01));
     assert!(state.energy.iter().all(|v| v.is_finite()));
     let held = state.energy;
-    paint(&mut state, &settings, &frame);
+    paint(&mut state, &settings, &frame, vec2(401., 151.));
     assert_eq!(held, state.energy);
     let dominant = |bands: &[f32]| {
         bands
@@ -73,8 +69,15 @@ fn cymatics_reacts_to_side_audio_and_holds_on_repeated_frames() {
         let v = (2. * PI * 1760. * i as f32 / 48000.).sin() * 0.7;
         *pair = [v, -v];
     }
-    paint(&mut state, &settings, &frame);
+    paint(&mut state, &settings, &frame, vec2(401., 151.));
     assert!(dominant(&state.energy) > dominant(&held));
+    // Resizing to extreme wide/tall panels must still fill the rect (the
+    // paint closure asserts the texture bounds) with the square plate
+    // cover-cropped instead of stretched.
+    for size in [vec2(1200., 120.), vec2(120., 900.), vec2(64., 64.)] {
+        paint(&mut state, &settings, &frame, size);
+        assert!(state.energy.iter().all(|v| v.is_finite()));
+    }
 }
 
 impl Cymatics {
@@ -154,11 +157,15 @@ impl Cymatics {
             return;
         }
 
-        // Compute one quadrant. Mirrored texture coordinates keep the four
-        // quadrants aligned at the exact center, even on odd-sized panels.
+        // Compute one quadrant of a square plate. The texture stays square
+        // no matter how the panel is resized; the draw below cover-crops it
+        // to the rect, so the pattern scales uniformly instead of stretching
+        // into scratches on wide or tall panels. Mirrored texture coordinates
+        // keep the four quadrants aligned at the exact center, even on
+        // odd-sized panels.
         let density = ui.ctx().pixels_per_point() * 0.5;
-        let w = (rect.width() * density).ceil().clamp(64., 512.) as usize;
-        let h = (rect.height() * density).ceil().clamp(64., 320.) as usize;
+        let side = (rect.width().max(rect.height()) * density).ceil().clamp(64., 512.) as usize;
+        let (w, h) = (side, side);
         let rms_level = ((f.levels.rms_db + 60.0) / 60.0).clamp(0.0, 1.0);
         let brightness = ((level * 24.0).sqrt() * rms_level).min(1.0);
         let mut image = ColorImage::filled([w, h], pal.meter_bg);
@@ -184,6 +191,13 @@ impl Cymatics {
         let rings = 3. + centroid * 8.;
         let width = opt.node_width * 0.7;
         let aa = 5. / w.min(h) as f32;
+        // Smooth value noise for the plate grain. Per-pixel hash noise
+        // aliases into sparkle/scratch streaks whenever the texture is
+        // scaled during a resize; interpolating a coarse hash grid does not.
+        let hash = |cx: i32, cy: i32| {
+            let n = (cx as u32).wrapping_mul(73856093) ^ (cy as u32).wrapping_mul(19349663);
+            (n.wrapping_mul(2654435761) >> 24) as f32 / 255.
+        };
         for (y, cy) in ys.iter().enumerate() {
             let v = (y as f32 + 0.5) / h as f32;
             let mut weights = [0.; 12];
@@ -204,10 +218,15 @@ impl Cymatics {
                 let mix = (r * 1.45).clamp(0., 1.);
                 let field = radial * (1. - 0.78 * mix) + waves * (0.25 + mix);
                 let d = field.abs();
-                let noise = ((x as u32).wrapping_mul(73856093) ^ (y as u32).wrapping_mul(19349663))
-                    .wrapping_mul(2654435761)
-                    >> 24;
-                let grain = noise as f32 / 255.;
+                let (gx, gy) = (x as f32 / 4., y as f32 / 4.);
+                let (cell_x, cell_y) = (gx.floor() as i32, gy.floor() as i32);
+                let (mut tx, mut ty) = (gx.fract(), gy.fract());
+                tx = tx * tx * (3. - 2. * tx);
+                ty = ty * ty * (3. - 2. * ty);
+                let grain = (hash(cell_x, cell_y) * (1. - tx) + hash(cell_x + 1, cell_y) * tx)
+                    * (1. - ty)
+                    + (hash(cell_x, cell_y + 1) * (1. - tx) + hash(cell_x + 1, cell_y + 1) * tx)
+                        * ty;
                 // Limit antialiasing to the contour edge. No halo outside it.
                 let coverage = (0.5 + (width - d) / aa).clamp(0., 1.);
                 let light = coverage * brightness * (0.78 + 0.22 * grain);
@@ -224,14 +243,24 @@ impl Cymatics {
             self.plate = Some(texture);
             id
         };
+        // Cover-crop the square plate into the rect: the long axis shows the
+        // full quadrant, the short axis shows a centered fraction of it
+        // (measured from the plate center, hence 0 on the center side of
+        // each mirrored quadrant). The pattern therefore always fits the
+        // panel without anisotropic stretching, at any window size.
+        let aspect = rect.width() / rect.height().max(0.001);
+        let (fx, fy) = if aspect >= 1. {
+            (1., 1. / aspect)
+        } else {
+            (aspect, 1.)
+        };
         for sx in [-1., 1.] {
             for sy in [-1., 1.] {
                 let end = rect.center() + vec2(sx * rect.width(), sy * rect.height()) * 0.5;
                 let quadrant = Rect::from_two_pos(rect.center(), end);
-                let uv = Rect::from_min_max(
-                    pos2((1. - sx) * 0.5, (1. - sy) * 0.5),
-                    pos2((1. + sx) * 0.5, (1. + sy) * 0.5),
-                );
+                let (min_x, max_x) = if sx > 0. { (0., fx) } else { (1. - fx, 1.) };
+                let (min_y, max_y) = if sy > 0. { (0., fy) } else { (1. - fy, 1.) };
+                let uv = Rect::from_min_max(pos2(min_x, min_y), pos2(max_x, max_y));
                 p.image(id, quadrant, uv, Color32::WHITE);
             }
         }
