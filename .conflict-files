@@ -1,3 +1,0 @@
-ancestorEntries = ["Cargo.lock", "Cargo.toml"]
-ourEntries = ["Cargo.lock", "Cargo.toml"]
-theirEntries = ["Cargo.lock", "Cargo.toml"]

@@ -1,8 +1,0 @@
-minimeters-craft (0.1.0-1) unstable; urgency=medium
-
-  * Initial Debian packaging: binary package with desktop entry, icon,
-    AppStream metainfo, license and example presets.
-  * Linux monitor capture uses pactl/parec (pulseaudio-utils) and
-    pw-cli/pw-record (pipewire), declared as Recommends.
-
- -- SpectraWaves <spectrawaves@users.noreply.github.com>  Mon, 21 Dec 2026 11:24:35 +0700
