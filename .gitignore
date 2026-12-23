@@ -7,3 +7,6 @@
 *.pkg.tar.*
 *.deb
 *.rpm
+# Markdown files (except README.md)
+*.md
+!README.md
