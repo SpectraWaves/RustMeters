@@ -12,7 +12,8 @@ use std::{
 pub struct UpdateState {
     pub enabled: bool,
     pub include_prereleases: bool,
-    pub last_checked_at: Option<String>,
+    // Epoch seconds; the 12-hour check gate only needs differences.
+    pub last_checked_at: Option<u64>,
     pub skipped_version: Option<String>,
     pub pending_attempts: u32,
 }
@@ -86,7 +87,7 @@ mod tests {
         let mut state = UpdateState::default();
         state.enabled = false;
         state.include_prereleases = true;
-        state.last_checked_at = Some("2026-12-23T01:02:03Z".into());
+        state.last_checked_at = Some(1_766_000_000);
         state.skipped_version = Some("0.2.0".into());
         state.pending_attempts = 2;
         store.save(&state).unwrap();

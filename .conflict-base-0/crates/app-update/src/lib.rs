@@ -1,11 +1,14 @@
+pub mod download;
 pub mod github;
 pub mod verify;
+pub mod worker;
 
 mod manifest;
 mod state;
 
 pub use manifest::{AssetKind, Channel, Manifest, ManifestAsset};
 pub use state::{StateStore, UpdateState};
+pub use worker::{should_check, spawn_check, spawn_download, UpdateEvent};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -19,6 +22,8 @@ pub enum Error {
     Network(String),
     #[error("signature error: {0}")]
     Signature(String),
+    #[error("integrity check failed: {0}")]
+    Integrity(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
