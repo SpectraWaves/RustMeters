@@ -152,8 +152,11 @@ mod tests {
         );
         store.save(&s).unwrap();
         s.fps = 120;
+        s.vsync = false;
         store.save(&s).unwrap();
         assert_eq!(s, store.load().unwrap());
+        // Files written before the field existed still default to vsync on.
+        assert!(parse("fps = 60").unwrap().vsync);
         s.view.gain_db = f32::NAN;
         assert!(store.save(&s).is_err());
         assert_eq!(store.load().unwrap().fps, 120);
