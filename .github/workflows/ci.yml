@@ -1,40 +1,22 @@
 name: Windows
+
 on:
   push:
+    # Tags belong to release.yml; running CI there too only duplicates it.
+    tags-ignore: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
+
 jobs:
-  test:
-    runs-on: windows-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install pinned Rust toolchain
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.100.1"
-          targets: x86_64-pc-windows-msvc
-          components: clippy, rustfmt
-      - name: Cache Rust dependencies and build artifacts
-        uses: Swatinem/rust-cache@v2
-        with:
-          key: windows-msvc
-          cache-on-failure: true
-      - name: Check pinned MSVC toolchain and dependency graph
-        shell: pwsh
-        run: |
-          rustc -Vv
-          cargo metadata --locked --format-version 1 > "$env:RUNNER_TEMP/graph.json"
-          cargo tree --locked -d
-          cargo tree --locked -e features > "$env:RUNNER_TEMP/features.txt"
-      - name: Check all workspace targets, scalar fallback and tests
-        shell: pwsh
-        run: ./scripts/test.ps1
-      - name: Build Windows application
-        shell: pwsh
-        run: ./scripts/build.ps1
+  build:
+    uses: ./.github/workflows/windows-build.yml
+    with:
+      package: true

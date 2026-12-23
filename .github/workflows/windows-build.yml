@@ -1,0 +1,109 @@
+name: Windows build
+
+# Shared by CI and the Windows release so both test and pack identically.
+# Tag pushes sync the workspace version from the tag before building.
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Build the portable zip (with SBOM) after compiling
+        type: boolean
+        default: false
+      installer:
+        description: Build the Inno Setup installer after compiling
+        type: boolean
+        default: false
+      upload:
+        description: Upload dist/ as the windows-dist artifact
+        type: boolean
+        default: false
+    outputs:
+      version:
+        description: Resolved package version for this run
+        value: ${{ jobs.build.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          } else {
+            $line = Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1
+            $v = $line.Matches[0].Groups[1].Value
+          }
+          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "bad version '$v'" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+      - name: Sync version into Cargo.toml and Inno defines
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: ./scripts/sync-version.ps1 -Version $env:VERSION
+      - name: Install pinned Rust toolchain
+        uses: ./.github/actions/rust-toolchain
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: clippy, rustfmt
+      - name: Cache Rust dependencies and build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: windows-msvc
+          cache-on-failure: true
+      - name: Check toolchain and dependency graph
+        shell: pwsh
+        run: |
+          rustc -Vv
+          cargo metadata --locked --format-version 1 > "$env:RUNNER_TEMP/graph.json"
+          cargo tree --locked -d
+          cargo tree --locked -e features > "$env:RUNNER_TEMP/features.txt"
+      - name: Check all workspace targets and tests
+        shell: pwsh
+        run: ./scripts/test.ps1
+      - name: Build Windows application
+        shell: pwsh
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          if ($env:PACKAGE -eq 'true') { ./scripts/build.ps1 -Package } else { ./scripts/build.ps1 }
+      # Installer failures stay non-fatal outside tag releases; the guard
+      # below turns a missing installer into a hard failure on tags.
+      - name: Install Inno Setup
+        if: inputs.installer
+        continue-on-error: ${{ github.ref_type != 'tag' }}
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Build Inno Setup installer
+        if: inputs.installer
+        continue-on-error: ${{ github.ref_type != 'tag' }}
+        shell: pwsh
+        run: ./scripts/build.ps1 -Installer
+      - name: Guard installer and portable artifacts for tag releases
+        if: github.ref_type == 'tag' && inputs.installer
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          foreach ($name in @("RustMeters-$env:VERSION-setup.exe", "RustMeters-$env:VERSION-windows-x86_64.zip")) {
+            if (!(Test-Path -LiteralPath "dist/$name")) { throw "missing release artifact: dist/$name" }
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.upload
+        with:
+          name: windows-dist
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
