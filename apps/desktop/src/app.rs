@@ -671,7 +671,7 @@ impl Session {
             return;
         };
         let dest =
-            std::env::temp_dir().join(format!("minimeters-craft-update-{}", manifest.version));
+            std::env::temp_dir().join(format!("rustmeters-update-{}", manifest.version));
         self.update_total = asset.size;
         self.update_received = 0;
         self.download_rx = Some(app_update::spawn_download(asset.clone(), dest));
@@ -691,7 +691,7 @@ impl Session {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         match kind {
             app_update::AssetKind::PortableZip => {
-                let new_exe = std::env::temp_dir().join("minimeters-craft-update-new.exe");
+                let new_exe = std::env::temp_dir().join("rustmeters-update-new.exe");
                 app_update::install::extract_portable_exe(&path, &new_exe)
                     .map_err(|e| e.to_string())?;
                 app_update::install::install_portable(&new_exe, &exe).map_err(|e| e.to_string())?;

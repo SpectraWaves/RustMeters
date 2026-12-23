@@ -18,7 +18,7 @@ fn directory() -> PathBuf {
                 .unwrap_or_else(std::env::temp_dir)
                 .join(".cache")
         });
-    base.join("minimeters-craft").join("vst3")
+    base.join("rustmeters").join("vst3")
 }
 
 pub struct Registration(PathBuf);

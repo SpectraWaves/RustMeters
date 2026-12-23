@@ -122,8 +122,8 @@ mod tests {
         "notes": "New meters.",
         "notes_url": "https://example.invalid/releases/v0.2.0",
         "assets": [
-            { "kind": "inno-setup", "name": "MiniMetersCraft-0.2.0-setup.exe",
-              "url": "https://example.invalid/MiniMetersCraft-0.2.0-setup.exe",
+            { "kind": "inno-setup", "name": "RustMeters-0.2.0-setup.exe",
+              "url": "https://example.invalid/RustMeters-0.2.0-setup.exe",
               "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
               "size": 42 },
             { "kind": "portable-zip", "name": "app.zip",

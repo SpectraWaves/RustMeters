@@ -1131,7 +1131,7 @@ impl Controls {
                         close=ui.button("×").on_hover_text(t.close_about).clicked();
                     });
                 });
-                ui.label(RichText::new("MiniMeters Craft").strong().color(pal.accent));
+                ui.label(RichText::new("RustMeters").strong().color(pal.accent));
                 ui.monospace(format!("{} {}", t.version_label, env!("CARGO_PKG_VERSION")));
                 ui.label("SpectraWaves");
                 ui.separator();
@@ -1141,9 +1141,9 @@ impl Controls {
                         ui.label(RichText::new("Apache License 2.0").strong());
                         ui.label(t.licensed_under);
                         ui.hyperlink_to(t.view_license_github,
-                            "https://github.com/SpectraWaves/minimeters-craft?tab=Apache-2.0-1-ov-file");
+                            "https://github.com/SpectraWaves/rustmeters?tab=Apache-2.0-1-ov-file");
                         ui.hyperlink_to(t.source_code_link,
-                            "https://github.com/SpectraWaves/minimeters-craft");
+                            "https://github.com/SpectraWaves/rustmeters");
                         ui.add_space(8.);
                         egui::CollapsingHeader::new(t.full_license_text).show(ui,|ui|{
                             ui.add(egui::Label::new(include_str!("../../../assets/licenses/project-APACHE-2.0.txt")).wrap().selectable(true));

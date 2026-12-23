@@ -355,7 +355,7 @@ impl IPluginFactoryTrait for Factory {
         *info = std::mem::zeroed();
         text8("SpectraWaves", &mut (*info).vendor);
         text8(
-            "https://github.com/SpectraWaves/minimeters-craft",
+            "https://github.com/SpectraWaves/rustmeters",
             &mut (*info).url,
         );
         (*info).flags = PFactoryInfo_::FactoryFlags_::kUnicode as i32;
@@ -372,7 +372,7 @@ impl IPluginFactoryTrait for Factory {
         (*info).cid = CID;
         (*info).cardinality = PClassInfo_::ClassCardinality_::kManyInstances as i32;
         text8("Audio Module Class", &mut (*info).category);
-        text8("MiniMeters Craft Tap", &mut (*info).name);
+        text8("RustMeters Tap", &mut (*info).name);
         kResultOk
     }
     unsafe fn createInstance(

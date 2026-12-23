@@ -29,7 +29,7 @@ impl Store {
             .map(PathBuf::from)
             .or_else(|| env::home_dir().map(|dir| dir.join(".config")))
             .ok_or(Error::Invalid("no configuration directory available"))?;
-        Ok(Self(base.join("RustAudioMeter")))
+        Ok(Self(base.join("RustMeters")))
     }
 
     pub fn new(root: impl Into<PathBuf>) -> Self {

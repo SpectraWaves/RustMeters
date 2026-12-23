@@ -72,7 +72,7 @@ mod native {
             unsafe {
                 if self.hwnd.is_none() {
                     data.uCallbackMessage =
-                        RegisterWindowMessageW(windows_sys::w!("MiniMetersCraft.AppBar"));
+                        RegisterWindowMessageW(windows_sys::w!("RustMeters.AppBar"));
                     if SHAppBarMessage(ABM_NEW, &mut data) == 0 {
                         return Err("Windows could not reserve screen space".into());
                     }

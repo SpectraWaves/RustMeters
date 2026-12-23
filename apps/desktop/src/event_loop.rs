@@ -77,7 +77,7 @@ impl App {
         let window = Arc::new(
             el.create_window(
                 Window::default_attributes()
-                    .with_title("MiniMeters")
+                    .with_title("RustMeters")
                     .with_decorations(!floating)
                     .with_resizable(true)
                     .with_theme(Some(winit::window::Theme::Dark))

@@ -4,7 +4,7 @@ use std::time::Duration;
 // Update source of truth: GitHub Releases of the upstream repo (design Q2).
 // The stable channel resolves through GitHub's latest-release redirect, so
 // no API quota is spent on the common path.
-const REPO: &str = "SpectraWaves/minimeters-craft";
+const REPO: &str = "SpectraWaves/rustmeters";
 const MANIFEST_NAME: &str = "latest.json";
 const BETA_MANIFEST_NAME: &str = "latest-beta.json";
 
@@ -16,7 +16,7 @@ pub fn client() -> Result<reqwest::blocking::Client, crate::Error> {
     reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(30))
         .connect_timeout(Duration::from_secs(10))
-        .user_agent("minimeters-craft-updater")
+        .user_agent("rustmeters-updater")
         .build()
         .map_err(net_err)
 }
@@ -125,7 +125,7 @@ mod tests {
     fn stable_urls_point_at_latest_release() {
         assert_eq!(
             stable_manifest_url(),
-            "https://github.com/SpectraWaves/minimeters-craft/releases/latest/download/latest.json"
+            "https://github.com/SpectraWaves/rustmeters/releases/latest/download/latest.json"
         );
         assert!(stable_signature_url().ends_with("latest.json.minisig"));
     }

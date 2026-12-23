@@ -73,7 +73,7 @@ impl Reservation {
             &surface,
             Some(output),
             shell::Layer::Top,
-            "minimeters-craft-reservation".into(),
+            "rustmeters-reservation".into(),
             &qh,
             (),
         );
@@ -253,7 +253,7 @@ fn exclusive_zone_reserves_and_restores_top_and_bottom() {
         let all: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         all[0]["rect"].clone()
     }
-    let name = std::env::var("MINIMETERS_TEST_OUTPUT").expect("test output required");
+    let name = std::env::var("RUSTMETERS_TEST_OUTPUT").expect("test output required");
     let baseline = workspace();
     for bottom in [false, true] {
         let mut r = Reservation::new(&name, bottom, 100).unwrap();

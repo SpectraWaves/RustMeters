@@ -2,7 +2,7 @@ use app_config::{DpiMode, SourceAccessMode};
 use audio_capture::{DEFAULT_DAW_BRIDGE_PORT, Source};
 use std::time::Duration;
 
-pub const USAGE: &str = "MiniMeters Open Source
+pub const USAGE: &str = "RustMeters Open Source
     desktop [--output | --input | --daw-bridge | --demo | --silence | --no-audio]
             [--access all|output|input|daw] [--floating | --studio]
             [--no-update-check]
