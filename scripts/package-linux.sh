@@ -235,9 +235,12 @@ build_rpm() {
   # _dbpath inside the temp topdir keeps rpmbuild quiet on hosts that have
   # no RPM database (e.g. Arch/CachyOS); harmless on Fedora/RHEL hosts.
   mkdir -p "$top/rpmdb"
-  rpmbuild --define "_topdir $top" --define "_dbpath $top/rpmdb" -bb "$spec"
+  rpmbuild --define "_topdir $top" --define "_dbpath $top/rpmdb" -bb "$spec" || return 1
   local built
-  built="$(find "$top/RPMS" -name "minimeters-craft-${VERSION}-${RELEASE}.$RPM_ARCH.rpm" | head -n1)"
+  # RPM may append a distribution suffix to Release, such as .fc45.
+  built="$(find "$top/RPMS" -type f \
+    \( -name "minimeters-craft-${VERSION}-${RELEASE}.$RPM_ARCH.rpm" \
+       -o -name "minimeters-craft-${VERSION}-${RELEASE}.*.$RPM_ARCH.rpm" \) -print -quit)"
   [ -n "$built" ] || { echo "error: rpmbuild produced no package" >&2; return 1; }
   cp "$built" "$OUT_DIR/"
   echo "Built $OUT_DIR/$(basename "$built")"
