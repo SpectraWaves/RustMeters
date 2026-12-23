@@ -92,9 +92,21 @@ impl App {
                     .with_taskbar_icon(Some(icon));
             }
         }
-        let window = Arc::new(
-            el.create_window(attrs).map_err(|e| e.to_string())?,
-        );
+        #[cfg(target_os = "linux")]
+        {
+            use winit::platform::{
+                wayland::WindowAttributesExtWayland, x11::WindowAttributesExtX11,
+            };
+            if let Some(icon) = crate::linux_icon::window_icon() {
+                attrs = attrs.with_window_icon(Some(icon));
+            }
+            // Wayland resolves the icon by app_id from the icon theme (the
+            // .desktop file's `Icon=rustmeters`); X11 uses WM_CLASS. Both
+            // traits set the same `platform_specific.name` field, so one
+            // call covers both backends.
+            attrs = attrs.with_name("rustmeters", "rustmeters");
+        }
+        let window = Arc::new(el.create_window(attrs).map_err(|e| e.to_string())?);
         self.session.expect_initial_resize(init_size.height);
         let mut gpu = Gpu::new(&window, self.proxy.clone(), self.session.settings.vsync)?;
         self.session.sync_display(&window, &mut gpu, false);
