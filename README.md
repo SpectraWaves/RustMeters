@@ -38,7 +38,7 @@ Build the Windows binary first, then compile the installer
 .\scripts\build.ps1 -Installer
 ```
 
-Output: `dist\RustMeters-0.1.0-setup.exe`. The installed executable
+Output: `dist\RustMeters-0.5.1-setup.exe`. The installed executable
 is named `RustMeters.exe`. Without Inno Setup, `scripts\build.ps1 -Package`
 still produces the portable `.zip` archive via `packaging\windows\package.ps1`.
 

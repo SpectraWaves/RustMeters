@@ -5,17 +5,24 @@ name: Linux packaging
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      version:
+        description: Optional version override (X.Y.Z); defaults to tag or Cargo.toml
+        type: string
+        default: ""
   push:
     paths:
       - 'packaging/**'
       - 'scripts/package-linux.sh'
       - 'scripts/make-source-tarball.sh'
+      - 'scripts/sync-version.sh'
       - '.github/workflows/linux-packaging.yml'
   pull_request:
     paths:
       - 'packaging/**'
       - 'scripts/package-linux.sh'
       - 'scripts/make-source-tarball.sh'
+      - 'scripts/sync-version.sh'
       - '.github/workflows/linux-packaging.yml'
 
 permissions:
@@ -74,16 +81,38 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: linux-packaging-${{ matrix.format }}
+      - name: Resolve version
+        id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            VERSION="${REF_NAME#v}"
+          else
+            VERSION="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "error: bad version '$VERSION'" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build package
         env:
           FORMAT: ${{ matrix.format }}
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
           if [ "$FORMAT" = "arch" ]; then
             useradd -m builder
             chown -R builder "$GITHUB_WORKSPACE"
-            runuser -u builder -- bash scripts/package-linux.sh --format arch
+            runuser -u builder -- bash scripts/sync-version.sh "$VERSION"
+            runuser -u builder -- bash scripts/package-linux.sh --format arch --version "$VERSION"
           else
-            bash scripts/package-linux.sh --format "$FORMAT"
+            bash scripts/sync-version.sh "$VERSION"
+            bash scripts/package-linux.sh --format "$FORMAT" --version "$VERSION"
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

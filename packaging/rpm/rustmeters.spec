@@ -6,8 +6,8 @@
 #   rpmbuild -bb packaging/rpm/rustmeters.spec \
 #     --define "_sourcedir $PWD/dist" --define "_builddir $PWD/dist/build" ...
 # or, more simply, from the tarball in a clean tree:
-#   tar xf rustmeters-0.1.0.tar.gz
-#   rpmbuild -bb rustmeters-0.1.0/packaging/rpm/rustmeters.spec \
+#   tar xf rustmeters-0.5.1.tar.gz
+#   rpmbuild -bb rustmeters-0.5.1/packaging/rpm/rustmeters.spec \
 #     -D "_topdir $PWD/rpmbuild"   (after placing the tarball in SOURCES/)
 # Fedora/RHEL policy builds are offline: vendor the crates first with
 # `cargo vendor` (scripts/make-source-tarball.sh --vendor does this) and
@@ -20,13 +20,13 @@
 %global debug_package %{nil}
 
 Name:           rustmeters
-Version:        0.1.0
+Version:        0.5.1
 Release:        1%{?dist}
 Summary:        Native real-time audio metering application
 
 License:        Apache-2.0
 URL:            https://github.com/SpectraWaves/rustmeters
-# Releases are expected as git tags "v0.1.0" matching Cargo.toml.
+# Releases are expected as git tags "v0.5.1" matching Cargo.toml.
 Source0:        https://github.com/SpectraWaves/rustmeters/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 
 BuildRequires:  cargo
@@ -120,6 +120,11 @@ install -D -m 0644 config/presets/analysis.toml \
 %{_datadir}/rustmeters/presets/analysis.toml
 
 %changelog
+* Wed Dec 23 2026 SpectraWaves <spectrawaves@users.noreply.github.com> - 0.5.1-1
+- Release v0.5.1: Linux Hyprland dock reservation alignment and interactive
+  resize fixes, hover Info panel, minibar Updates tab, auto-update pipeline,
+  and RustMeters branding.
+
 * Mon Dec 21 2026 SpectraWaves <spectrawaves@users.noreply.github.com> - 0.1.0-1
 - Initial RPM packaging for Fedora/RHEL derivatives: binary, desktop entry,
   icon, AppStream metainfo, license and example presets.

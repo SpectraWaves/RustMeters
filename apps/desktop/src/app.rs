@@ -424,10 +424,7 @@ impl Session {
         let Some(state) = self.resizing else {
             return;
         };
-        if !force
-            && state.resizes == 0
-            && state.started_at.elapsed() < Duration::from_millis(120)
-        {
+        if !force && state.resizes == 0 && state.started_at.elapsed() < Duration::from_millis(120) {
             return;
         }
         self.finish_resize(state);
@@ -471,8 +468,7 @@ impl Session {
             if narrowed_explicit || narrowed_external {
                 self.settings.dock_configured = true;
                 self.settings.reserve_screen = false;
-                self.settings.strip_width =
-                    ui_w.clamp(app_config::ResolvedDpi::MIN_BAR_W, 16384);
+                self.settings.strip_width = ui_w.clamp(app_config::ResolvedDpi::MIN_BAR_W, 16384);
                 if !self.is_expanded() {
                     self.settings.strip_height =
                         ui_h.clamp(app_config::ResolvedDpi::MIN_BAR_H, 8192);
@@ -852,8 +848,7 @@ impl Session {
             self.message(text);
             return;
         };
-        let dest =
-            std::env::temp_dir().join(format!("rustmeters-update-{}", manifest.version));
+        let dest = std::env::temp_dir().join(format!("rustmeters-update-{}", manifest.version));
         self.update_total = asset.size;
         self.update_received = 0;
         self.download_rx = Some(app_update::spawn_download(asset.clone(), dest));

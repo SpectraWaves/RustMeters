@@ -47,12 +47,18 @@ jobs:
           }
           if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "bad version '$v'" }
           "version=$v" >> $env:GITHUB_OUTPUT
-      - name: Sync version into Cargo.toml and Inno defines
+      - name: Sync version into Cargo.toml, packaging files, and Cargo.lock
         if: github.ref_type == 'tag'
         shell: pwsh
         env:
           VERSION: ${{ steps.ver.outputs.version }}
-        run: ./scripts/sync-version.ps1 -Version $env:VERSION
+        run: |
+          ./scripts/sync-version.ps1 -Version $env:VERSION
+          git diff --quiet -- Cargo.toml crates/vst3-plugin/Cargo.toml crates/plugin-bridge/Cargo.toml
+          if ($LASTEXITCODE -ne 0) {
+            cargo update --workspace --offline
+            if ($LASTEXITCODE -ne 0) { throw 'cargo update --workspace --offline failed' }
+          }
       - name: Install pinned Rust toolchain
         uses: ./.github/actions/rust-toolchain
         with:
