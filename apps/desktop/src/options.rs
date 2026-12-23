@@ -5,6 +5,7 @@ use std::time::Duration;
 pub const USAGE: &str = "MiniMeters Open Source
     desktop [--output | --input | --daw-bridge | --demo | --silence | --no-audio]
             [--access all|output|input|daw] [--floating | --studio]
+            [--no-update-check]
             [--dpi auto|native|tv|<scale|percent%>]
             [--reserve-top | --reserve-bottom] [--extended] [--fft N] [--hop H] [--fps 30|60|120]
             [--history SECONDS] [--seconds N] [--warmup N] [--smoke]
@@ -28,6 +29,7 @@ pub struct Options {
     pub warmup: Duration,
     pub smoke: bool,
     pub extended: bool,
+    pub no_update_check: bool,
     pub floating: Option<bool>,
     pub reserve_bottom: Option<bool>,
     pub fft: Option<usize>,
@@ -62,6 +64,7 @@ impl Options {
                     })
                 }
                 "--no-audio" => options.no_audio = true,
+                "--no-update-check" => options.no_update_check = true,
                 "--access" => {
                     let val = args.next().ok_or_else(|| {
                         "Missing mode for --access (all|output|input|daw)".to_owned()

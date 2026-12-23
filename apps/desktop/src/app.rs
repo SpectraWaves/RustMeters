@@ -7,8 +7,13 @@ use audio_capture::{
     Capture, ChannelRouting, DEFAULT_DAW_BRIDGE_PORT, Source, SourceAccessPolicy, SourceRegistry,
     State,
 };
-use std::time::{Duration, Instant};
-use ui_framework::{Action, Controls, Dashboard, MonitorChoice, RepositionTarget, ResizeEdge};
+use std::{
+    sync::mpsc::Receiver,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use ui_framework::{
+    Action, Controls, Dashboard, MonitorChoice, RepositionTarget, ResizeEdge, UpdateStatus,
+};
 use winit::{
     dpi::{PhysicalPosition, PhysicalSize},
     event::InnerSizeWriter,
@@ -49,6 +54,22 @@ pub struct Session {
     applied_decorations: Option<bool>,
     applied_level: Option<WindowLevel>,
     applied_min_size: Option<PhysicalSize<u32>>,
+    update_state: Option<app_update::UpdateState>,
+    update_store: Option<app_update::StateStore>,
+    update_rx: Option<Receiver<app_update::UpdateEvent>>,
+    download_rx: Option<Receiver<app_update::UpdateEvent>>,
+    available: Option<app_update::Manifest>,
+    downloaded: Option<(std::path::PathBuf, app_update::AssetKind)>,
+    update_status: UpdateStatus,
+    update_received: u64,
+    update_total: u64,
+    update_error: String,
+    manual_check: bool,
+    inno_child: Option<std::process::Child>,
+    started_at: Instant,
+    rechecked_24h: bool,
+    healthy_pending: bool,
+    updates_suppressed: bool,
 }
 
 fn window_level(settings: Settings) -> WindowLevel {
@@ -97,6 +118,14 @@ pub fn default_source_for_mode(mode: SourceAccessMode) -> Source {
             port: DEFAULT_DAW_BRIDGE_PORT,
         },
     }
+}
+
+fn startup_check_delay() -> Duration {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.subsec_nanos())
+        .unwrap_or(0);
+    Duration::from_secs(10 + u64::from(nanos % 20))
 }
 
 pub fn monitor_info_from_handle(
@@ -194,6 +223,53 @@ impl Session {
             .as_ref()
             .and_then(|s| s.presets().ok())
             .unwrap_or_default();
+        // Timed/smoke runs and --no-update-check never touch update state.
+        let updates_suppressed =
+            options.seconds.is_some() || options.smoke || options.no_update_check;
+        let mut notice = String::new();
+        let mut update_state: Option<app_update::UpdateState> = None;
+        let mut update_store: Option<app_update::StateStore> = None;
+        let mut update_rx: Option<Receiver<app_update::UpdateEvent>> = None;
+        let mut healthy_pending = false;
+        let mut updating_at_boot = false;
+        if !updates_suppressed && let Some(profile) = &store {
+            let ustore = app_update::StateStore::new(profile.root());
+            let mut state = ustore.load().unwrap_or_default();
+            if app_update::install::should_rollback(&state) {
+                if let Ok(exe) = std::env::current_exe()
+                    && let Some(dir) = exe.parent()
+                    && app_update::install::detect_install_kind(dir)
+                        == app_update::install::InstallKind::Portable
+                {
+                    let _ = app_update::install::rollback_portable(&exe);
+                }
+                notice = match settings.language {
+                    app_config::Language::En => {
+                        "Previous update failed to start and was rolled back.".into()
+                    }
+                    app_config::Language::Id => {
+                        "Pembaruan sebelumnya gagal dimulai dan dikembalikan.".into()
+                    }
+                };
+                state.pending_attempts = 0;
+                let _ = ustore.save(&state);
+            } else if state.pending_attempts > 0 {
+                healthy_pending = true;
+            }
+            if state.enabled
+                && app_update::should_check(&state, app_update::worker::now_epoch(), false)
+            {
+                update_rx = Some(app_update::spawn_check(
+                    env!("CARGO_PKG_VERSION").into(),
+                    state.clone(),
+                    profile.root().to_path_buf(),
+                    startup_check_delay(),
+                ));
+            }
+            updating_at_boot = update_rx.is_some();
+            update_state = Some(state);
+            update_store = Some(ustore);
+        }
         let policy = to_access_policy(settings.access_mode);
         let (capture, input) = Capture::with_registry(SourceRegistry::standard(), policy)
             .map_err(|e| e.to_string())?;
@@ -218,7 +294,7 @@ impl Session {
             active: false,
             frozen: None,
             epoch: None,
-            notice: String::new(),
+            notice,
             notice_until: None,
             error_report,
             fps_live: false,
@@ -233,6 +309,26 @@ impl Session {
             applied_decorations: None,
             applied_level: None,
             applied_min_size: None,
+            update_state,
+            update_store,
+            update_rx,
+            download_rx: None,
+            available: None,
+            downloaded: None,
+            update_status: if updating_at_boot {
+                UpdateStatus::Checking
+            } else {
+                UpdateStatus::Idle
+            },
+            update_received: 0,
+            update_total: 0,
+            update_error: String::new(),
+            manual_check: false,
+            inno_child: None,
+            started_at: Instant::now(),
+            rechecked_24h: false,
+            healthy_pending,
+            updates_suppressed,
         })
     }
 
@@ -486,6 +582,297 @@ impl Session {
     pub fn message(&mut self, text: impl Into<String>) {
         self.notice = text.into();
         self.notice_until = Some(Instant::now() + Duration::from_secs(5));
+    }
+
+    fn localized(&self, en: &str, id: &str) -> String {
+        match self.settings.language {
+            app_config::Language::En => en.to_string(),
+            app_config::Language::Id => id.to_string(),
+        }
+    }
+
+    fn save_update_state(&self) {
+        if let (Some(store), Some(state)) = (&self.update_store, &self.update_state) {
+            let _ = store.save(state);
+        }
+    }
+
+    fn reload_update_state(&mut self) {
+        if let (Some(store), Some(state)) = (&self.update_store, &mut self.update_state)
+            && let Ok(fresh) = store.load()
+        {
+            *state = fresh;
+        }
+    }
+
+    fn spawn_update_check(&mut self, manual: bool) {
+        if self.updates_suppressed {
+            if manual {
+                let text = self.localized(
+                    "Update checks are off in this run.",
+                    "Pengecekan pembaruan mati di sesi ini.",
+                );
+                self.message(text);
+            }
+            return;
+        }
+        let cloned = match (&self.update_state, &self.update_store) {
+            (Some(state), Some(store)) => store
+                .path()
+                .parent()
+                .map(|root| (state.clone(), root.to_path_buf())),
+            _ => None,
+        };
+        let Some((state, root)) = cloned else {
+            if manual {
+                let text = self.localized(
+                    "Update checks are off in this run.",
+                    "Pengecekan pembaruan mati di sesi ini.",
+                );
+                self.message(text);
+            }
+            return;
+        };
+        self.manual_check = manual;
+        self.update_rx = Some(app_update::spawn_check(
+            env!("CARGO_PKG_VERSION").into(),
+            state,
+            root,
+            if manual {
+                Duration::ZERO
+            } else {
+                startup_check_delay()
+            },
+        ));
+        self.update_status = UpdateStatus::Checking;
+        self.update_error.clear();
+    }
+
+    fn begin_download(&mut self) {
+        let Some(manifest) = self.available.clone() else {
+            return;
+        };
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let Some(dir) = exe.parent() else {
+            return;
+        };
+        let kind = match app_update::install::detect_install_kind(dir) {
+            app_update::install::InstallKind::Inno => app_update::AssetKind::InnoSetup,
+            app_update::install::InstallKind::Portable => app_update::AssetKind::PortableZip,
+        };
+        let Some(asset) = manifest.asset_for(kind) else {
+            let text = self.localized(
+                "No update asset for this installation type.",
+                "Tidak ada aset pembaruan untuk jenis instalasi ini.",
+            );
+            self.message(text);
+            return;
+        };
+        let dest =
+            std::env::temp_dir().join(format!("minimeters-craft-update-{}", manifest.version));
+        self.update_total = asset.size;
+        self.update_received = 0;
+        self.download_rx = Some(app_update::spawn_download(asset.clone(), dest));
+        self.update_status = UpdateStatus::Downloading;
+        self.update_error.clear();
+    }
+
+    fn begin_install(&mut self) -> Result<(), String> {
+        let Some((path, kind)) = self.downloaded.take() else {
+            return Err(self.localized("Nothing downloaded yet.", "Belum ada yang diunduh."));
+        };
+        self.save()?;
+        if let Some(state) = &mut self.update_state {
+            app_update::install::note_update_started(state);
+        }
+        self.save_update_state();
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        match kind {
+            app_update::AssetKind::PortableZip => {
+                let new_exe = std::env::temp_dir().join("minimeters-craft-update-new.exe");
+                app_update::install::extract_portable_exe(&path, &new_exe)
+                    .map_err(|e| e.to_string())?;
+                app_update::install::install_portable(&new_exe, &exe).map_err(|e| e.to_string())?;
+                self.relaunch_and_exit();
+            }
+            app_update::AssetKind::InnoSetup => {
+                self.inno_child =
+                    Some(app_update::install::spawn_inno_setup(&path).map_err(|e| e.to_string())?);
+                self.update_status = UpdateStatus::Installing;
+            }
+        }
+        Ok(())
+    }
+
+    fn relaunch_and_exit(&mut self) -> ! {
+        self.shutdown();
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = std::process::Command::new(exe)
+                .args(std::env::args().skip(1))
+                .spawn();
+        }
+        std::process::exit(0);
+    }
+
+    fn poll_updates(&mut self) {
+        if !self.rechecked_24h && self.started_at.elapsed() >= Duration::from_secs(24 * 60 * 60) {
+            self.rechecked_24h = true;
+            let due = self.update_state.as_ref().is_some_and(|s| {
+                s.enabled && app_update::should_check(s, app_update::worker::now_epoch(), false)
+            });
+            if due {
+                self.spawn_update_check(false);
+            }
+        }
+        if let Some(child) = &mut self.inno_child {
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    self.inno_child = None;
+                    if status.success() {
+                        self.relaunch_and_exit();
+                    }
+                    self.update_status = UpdateStatus::Failed;
+                    self.update_error = "installer exited with an error".into();
+                    let text =
+                        self.localized("Update installer failed.", "Pemasang pembaruan gagal.");
+                    self.message(text);
+                }
+                Ok(None) => {}
+                Err(_) => {
+                    self.inno_child = None;
+                    self.update_status = UpdateStatus::Failed;
+                }
+            }
+        }
+
+        let mut check_events = Vec::new();
+        let check_closed = match &self.update_rx {
+            Some(rx) => loop {
+                match rx.try_recv() {
+                    Ok(event) => check_events.push(event),
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break false,
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => break true,
+                }
+            },
+            None => false,
+        };
+        if check_closed {
+            self.update_rx = None;
+        }
+        for event in check_events {
+            match event {
+                app_update::UpdateEvent::CheckStarted => {
+                    self.update_status = UpdateStatus::Checking;
+                }
+                app_update::UpdateEvent::UpToDate => {
+                    self.update_status = UpdateStatus::UpToDate;
+                    self.reload_update_state();
+                    if self.manual_check {
+                        let text = self.localized(
+                            "You are on the latest version.",
+                            "Kamu sudah di versi terbaru.",
+                        );
+                        self.message(text);
+                    }
+                    self.manual_check = false;
+                }
+                app_update::UpdateEvent::UpdateAvailable(manifest) => {
+                    self.update_status = UpdateStatus::Available;
+                    let version = manifest.version.clone();
+                    self.available = Some(*manifest);
+                    self.reload_update_state();
+                    let text = match self.settings.language {
+                        app_config::Language::En => {
+                            format!("Update available: v{version} — open Settings to download")
+                        }
+                        app_config::Language::Id => {
+                            format!(
+                                "Pembaruan tersedia: v{version} — buka Pengaturan untuk mengunduh"
+                            )
+                        }
+                    };
+                    self.message(text);
+                    self.manual_check = false;
+                }
+                app_update::UpdateEvent::Failed { reason } => {
+                    self.update_status = UpdateStatus::Failed;
+                    let shown = reason.clone();
+                    self.update_error = reason;
+                    if self.manual_check {
+                        self.message(shown);
+                    }
+                    self.manual_check = false;
+                }
+                _ => {}
+            }
+        }
+
+        let mut download_events = Vec::new();
+        let download_closed = match &self.download_rx {
+            Some(rx) => loop {
+                match rx.try_recv() {
+                    Ok(event) => download_events.push(event),
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break false,
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => break true,
+                }
+            },
+            None => false,
+        };
+        if download_closed {
+            self.download_rx = None;
+        }
+        for event in download_events {
+            match event {
+                app_update::UpdateEvent::DownloadProgress { received, total } => {
+                    self.update_received = received;
+                    self.update_total = total;
+                }
+                app_update::UpdateEvent::Downloaded { path, kind } => {
+                    self.downloaded = Some((path, kind));
+                    self.update_status = UpdateStatus::Downloaded;
+                    let text = self.localized(
+                        "Update downloaded — restart to finish.",
+                        "Pembaruan diunduh — restart untuk menyelesaikan.",
+                    );
+                    self.message(text);
+                }
+                app_update::UpdateEvent::Failed { reason } => {
+                    self.update_status = UpdateStatus::Failed;
+                    self.update_error = reason.clone();
+                    self.message(reason);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn sync_update_view(&mut self) {
+        let view = &mut self.controls.update;
+        view.current_version = env!("CARGO_PKG_VERSION").into();
+        view.status = self.update_status;
+        view.received = self.update_received;
+        view.total = self.update_total;
+        view.error = self.update_error.clone();
+        match &self.available {
+            Some(manifest) => {
+                view.latest_version = manifest.version.clone();
+                view.mandatory = manifest.mandatory;
+                view.notes = manifest.notes.clone();
+                view.notes_url = manifest.notes_url.clone();
+            }
+            None => {
+                view.latest_version.clear();
+                view.mandatory = false;
+                view.notes.clear();
+                view.notes_url.clear();
+            }
+        }
+        if let Some(state) = &self.update_state {
+            view.enabled = state.enabled;
+            view.include_prereleases = state.include_prereleases;
+        }
     }
 
     pub fn live(&self) -> bool {
@@ -746,6 +1133,32 @@ impl Session {
                 self.dock.release();
                 self.reposition(window, gpu.max_texture_dim, target);
             }
+            Action::CheckForUpdates => self.spawn_update_check(true),
+            Action::DownloadUpdate => self.begin_download(),
+            Action::RestartUpdate => {
+                if let Err(e) = self.begin_install() {
+                    self.message(e);
+                }
+            }
+            Action::SkipUpdate => {
+                let skipped = self.available.as_ref().map(|m| m.version.clone());
+                if let Some(version) = skipped
+                    && let Some(state) = &mut self.update_state
+                {
+                    state.skipped_version = Some(version);
+                }
+                self.save_update_state();
+                self.available = None;
+                if self.update_status == UpdateStatus::Available {
+                    self.update_status = UpdateStatus::Idle;
+                }
+            }
+            Action::RemindLater => {
+                self.available = None;
+                if self.update_status == UpdateStatus::Available {
+                    self.update_status = UpdateStatus::Idle;
+                }
+            }
             Action::MoveToMonitor(idx) => {
                 self.move_to_monitor(window, gpu, idx);
             }
@@ -769,6 +1182,14 @@ impl Session {
         frame: wgpu::SurfaceTexture,
     ) -> FrameOutcome {
         let start = Instant::now();
+        self.poll_updates();
+        if self.healthy_pending {
+            self.healthy_pending = false;
+            if let Some(state) = &mut self.update_state {
+                app_update::install::note_update_succeeded(state);
+            }
+            self.save_update_state();
+        }
         let status = self.capture.status();
         if self.epoch != Some(status.epoch) || status.state != State::Running {
             self.frozen = None;
@@ -801,6 +1222,7 @@ impl Session {
             self.notice_until = None;
             self.notice.clear();
         }
+        self.sync_update_view();
         let current = self
             .worker
             .latest()
@@ -861,6 +1283,17 @@ impl Session {
             plots = ui_output.plots;
             action = ui_output.action.or(action.take());
         });
+        let view_enabled = self.controls.update.enabled;
+        let view_prereleases = self.controls.update.include_prereleases;
+        if let Some(state) = &mut self.update_state
+            && (state.enabled != view_enabled || state.include_prereleases != view_prereleases)
+        {
+            state.enabled = view_enabled;
+            state.include_prereleases = view_prereleases;
+            if let Some(store) = &self.update_store {
+                let _ = store.save(state);
+            }
+        }
         let mut delay = output
             .viewport_output
             .get(&egui::ViewportId::ROOT)
