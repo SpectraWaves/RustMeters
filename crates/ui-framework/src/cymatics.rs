@@ -82,7 +82,11 @@ fn cymatics_reacts_to_side_audio_and_holds_on_repeated_frames() {
     // Resizing to extreme wide/tall panels must still fill the rect (the
     // paint closure asserts the texture bounds) with the square plate
     // cover-cropped instead of stretched.
-    for size in [egui::vec2(1200., 120.), egui::vec2(120., 900.), egui::vec2(64., 64.)] {
+    for size in [
+        egui::vec2(1200., 120.),
+        egui::vec2(120., 900.),
+        egui::vec2(64., 64.),
+    ] {
         paint(&mut state, &settings, &frame, size);
         assert!(state.energy.iter().all(|v| v.is_finite()));
     }
