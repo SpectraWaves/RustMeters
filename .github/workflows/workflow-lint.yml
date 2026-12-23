@@ -1,0 +1,41 @@
+name: Workflow lint
+
+on:
+  push:
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".github/dependabot.yml"
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - ".github/actions/**"
+      - ".github/dependabot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Run actionlint
+        run: |
+          ver="1.7.12"
+          base="https://github.com/rhysd/actionlint/releases/download/v${ver}"
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "$base/actionlint_${ver}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/checksums.txt" "$base/actionlint_${ver}_checksums.txt"
+          grep "actionlint_${ver}_linux_amd64.tar.gz" "$RUNNER_TEMP/checksums.txt" | (cd "$RUNNER_TEMP" && sha256sum -c -)
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color=false
+      - name: Run zizmor
+        run: pipx run --spec "zizmor==1.33.1" zizmor --min-severity=medium --min-confidence=high .github/workflows
