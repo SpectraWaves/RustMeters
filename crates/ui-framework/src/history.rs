@@ -157,24 +157,37 @@ impl Histories {
         self.dirty = true;
     }
     pub fn panel(&mut self, ui: &mut egui::Ui) {
+        let _ = self.panel_with_hover(ui);
+    }
+    pub(crate) fn panel_with_hover(
+        &mut self,
+        ui: &mut egui::Ui,
+    ) -> Option<(ModuleKind, &'static str)> {
         ui.label("History per module · current audio source");
         ui.small("Up to 4 seconds per module, in memory. The last 4 sources are kept separately.");
         ui.small("Pause stops this module's history. Clear removes its saved frames only.");
-        let Some(bank) = self.banks.front_mut() else {
-            return;
-        };
+        let bank = self.banks.front_mut()?;
+        let mut hovered = None;
         egui::Grid::new("module_histories")
             .spacing(egui::vec2(12., 8.))
             .show(ui, |ui| {
                 for module in ModuleKind::ALL {
                     let lane = &mut bank.lanes[module.index()];
                     ui.label(module.label());
-                    if ui.selectable_label(lane.paused, "Pause").clicked() {
+                    let pause = ui.selectable_label(lane.paused, "Pause");
+                    if pause.hovered() {
+                        hovered = Some((module, "pause"));
+                    }
+                    if pause.clicked() {
                         lane.paused = !lane.paused;
                         lane.back = 0;
                         self.dirty |= module == ModuleKind::Spectrogram;
                     }
-                    if ui.button("Clear").clicked() {
+                    let clear = ui.button("Clear");
+                    if clear.hovered() {
+                        hovered = Some((module, "clear"));
+                    }
+                    if clear.clicked() {
                         *lane = Lane::default();
                         if module == ModuleKind::Spectrogram {
                             bank.columns.clear();
@@ -183,18 +196,20 @@ impl Histories {
                         }
                     }
                     let max = lane.frames.len().saturating_sub(1);
-                    if ui
-                        .add_enabled(
-                            lane.paused && max > 0,
-                            egui::Slider::new(&mut lane.back, 0..=max).text("frames back"),
-                        )
-                        .changed()
-                    {
+                    let slider = ui.add_enabled(
+                        lane.paused && max > 0,
+                        egui::Slider::new(&mut lane.back, 0..=max).text("frames back"),
+                    );
+                    if slider.hovered() {
+                        hovered = Some((module, "scrub"));
+                    }
+                    if slider.changed() {
                         self.dirty |= module == ModuleKind::Spectrogram;
                     }
                     ui.end_row();
                 }
             });
+        hovered
     }
 }
 

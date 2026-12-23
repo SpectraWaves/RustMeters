@@ -2,6 +2,7 @@ use crate::{
     Action, Controls, Dashboard,
     chrome::{grid_pill, paint_link_icon, pill, speed_slider, toggle_switch},
     i18n::Strings,
+    info_panel,
     theme::ThemePalette,
 };
 use analysis_engine::{Channel, Window};
@@ -53,7 +54,7 @@ fn choices<T: Copy>(
     }
 }
 
-fn section_title(ui: &mut Ui, title: &str, pal: ThemePalette) {
+pub(super) fn section_title(ui: &mut Ui, title: &str, pal: ThemePalette) {
     ui.label(
         RichText::new(title)
             .font(FontId::monospace(11.5))
@@ -61,7 +62,7 @@ fn section_title(ui: &mut Ui, title: &str, pal: ThemePalette) {
     );
 }
 
-fn muted_label(ui: &mut Ui, text: &str, pal: ThemePalette) {
+pub(super) fn muted_label(ui: &mut Ui, text: &str, pal: ThemePalette) {
     ui.label(
         RichText::new(text)
             .font(FontId::monospace(11.0))
@@ -69,7 +70,7 @@ fn muted_label(ui: &mut Ui, text: &str, pal: ThemePalette) {
     );
 }
 
-fn card_frame(pal: ThemePalette) -> Frame {
+pub(super) fn card_frame(pal: ThemePalette) -> Frame {
     Frame::new()
         .fill(pal.card_bg)
         .stroke(Stroke::new(1.0, pal.border))
@@ -128,6 +129,8 @@ impl Controls {
         if drawer_rect.width() < 100. || drawer_rect.height() < 86. {
             return;
         }
+        let full_drawer_rect = drawer_rect;
+        let mut hovered_info = self.hovered_info.take();
         let drawer_rect = Rect::from_min_size(
             drawer_rect.min,
             vec2(drawer_rect.width().min(1230.), drawer_rect.height()),
@@ -147,7 +150,11 @@ impl Controls {
                 Tab::History,
                 Tab::Updates,
             ] {
-                if footer_btn(ui, tab_label(t, tab), self.drawer_tab == tab, pal).clicked() {
+                let resp = footer_btn(ui, tab_label(t, tab), self.drawer_tab == tab, pal);
+                info_panel::observe(&mut hovered_info, &resp, || {
+                    info_panel::tab(t, s.language, tab)
+                });
+                if resp.clicked() {
                     self.drawer_tab = tab;
                     self.show_help = false;
                     self.show_licenses = false;
@@ -189,6 +196,7 @@ impl Controls {
                 ui.spacing_mut().item_spacing = vec2(12., 10.);
                 match self.drawer_tab {
                     Tab::Modules => {
+                        self.hovered_info = hovered_info;
                         let wave = s.modules.is_enabled(ModuleKind::Waveform)
                             || s.modules.is_enabled(ModuleKind::WaveTerrain);
                         let mut meters = s.modules.active();
@@ -249,11 +257,22 @@ impl Controls {
                                 }
                             });
                         }
+                        hovered_info = self.hovered_info.take();
                     }
-                    Tab::Audio => self.audio_source_card(ui, s, data, pal, action),
-                    Tab::History => self.histories.panel(ui),
+                    Tab::Audio => {
+                        self.hovered_info = hovered_info;
+                        self.audio_source_card(ui, s, data, pal, action);
+                        hovered_info = self.hovered_info.take();
+                    }
+                    Tab::History => {
+                        if let Some((module, act)) = self.histories.panel_with_hover(ui) {
+                            hovered_info =
+                                Some(info_panel::history_control(t, s.language, module, act));
+                        }
+                    }
                     Tab::Updates => crate::update_panel::show(ui, t, &mut self.update, action),
                     Tab::Appearance => {
+                        self.hovered_info = hovered_info;
                         self.language_card(ui, s, pal);
                         ui.add_space(6.0);
                         if ui.available_width() >= 880. {
@@ -266,6 +285,7 @@ impl Controls {
                             self.colormap_card(ui, s, pal);
                         }
                         self.monitor_card(ui, s, data, pal, action);
+                        hovered_info = self.hovered_info.take();
                     }
                 }
             });
@@ -284,13 +304,17 @@ impl Controls {
                 State::Starting | State::Reconfiguring => (pal.warn, t.footer_open),
                 State::Stopped => (pal.muted, t.footer_stopped),
             };
-            ui.label(
-                RichText::new(st_txt)
-                    .font(FontId::monospace(11.0))
-                    .strong()
-                    .color(st_col),
-            )
-            .on_hover_text(&data.status.detail);
+            let st_resp = ui
+                .label(
+                    RichText::new(st_txt)
+                        .font(FontId::monospace(11.0))
+                        .strong()
+                        .color(st_col),
+                )
+                .on_hover_text(&data.status.detail);
+            info_panel::observe(&mut hovered_info, &st_resp, || {
+                info_panel::footer_control(t, s.language, info_panel::FooterControl::Status)
+            });
 
             if footer_rect.width() > 480. && data.status.sample_rate > 0 {
                 muted_label(
@@ -318,14 +342,19 @@ impl Controls {
                 ui.add_space(6.0);
                 muted_label(ui, "FPS:", pal);
                 for fps in [30, 60, 120] {
-                    if pill(ui, s.fps == fps, &fps.to_string(), pal).clicked() {
+                    let resp = pill(ui, s.fps == fps, &fps.to_string(), pal);
+                    info_panel::observe(&mut hovered_info, &resp, || {
+                        info_panel::footer_control(t, s.language, info_panel::FooterControl::Fps)
+                    });
+                    if resp.clicked() {
                         s.fps = fps;
                     }
                 }
-                if pill(ui, s.diagnostics, "Diag", pal)
-                    .on_hover_text(t.diag_hint)
-                    .clicked()
-                {
+                let diag_resp = pill(ui, s.diagnostics, "Diag", pal).on_hover_text(t.diag_hint);
+                info_panel::observe(&mut hovered_info, &diag_resp, || {
+                    info_panel::footer_control(t, s.language, info_panel::FooterControl::Diag)
+                });
+                if diag_resp.clicked() {
                     s.diagnostics = !s.diagnostics;
                 }
             }
@@ -334,26 +363,32 @@ impl Controls {
             let tight = footer_rect.width() < 780.0;
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                if footer_btn(
+                let close_resp = footer_btn(
                     ui,
                     if tight { t.close } else { t.close_settings },
                     false,
                     pal,
-                )
-                .clicked()
-                {
+                );
+                info_panel::observe(&mut hovered_info, &close_resp, || {
+                    info_panel::footer_control(t, s.language, info_panel::FooterControl::Close)
+                });
+                if close_resp.clicked() {
                     self.settings_open = false;
                     s.diagnostics = false;
                     self.show_help = false;
                     self.show_licenses = false;
                 }
-                if footer_btn(ui, t.help, self.show_help, pal).clicked() {
+                let help_resp = footer_btn(ui, t.help, self.show_help, pal);
+                info_panel::observe(&mut hovered_info, &help_resp, || {
+                    info_panel::footer_control(t, s.language, info_panel::FooterControl::Help)
+                });
+                if help_resp.clicked() {
                     self.show_help = !self.show_help;
                     if self.show_help {
                         self.show_licenses = false;
                     }
                 }
-                if footer_btn(
+                let lic_resp = footer_btn(
                     ui,
                     if tight {
                         t.licenses_short
@@ -362,9 +397,11 @@ impl Controls {
                     },
                     self.show_licenses,
                     pal,
-                )
-                .clicked()
-                {
+                );
+                info_panel::observe(&mut hovered_info, &lic_resp, || {
+                    info_panel::footer_control(t, s.language, info_panel::FooterControl::Licenses)
+                });
+                if lic_resp.clicked() {
                     self.show_licenses = !self.show_licenses;
                     if self.show_licenses {
                         self.show_help = false;
@@ -372,18 +409,24 @@ impl Controls {
                 }
             });
         });
+
+        if let Some(info_rect) = info_panel::panel_rect(full_drawer_rect, drawer_rect) {
+            info_panel::show(ui, info_rect, hovered_info, pal);
+        }
     }
 
     fn wave_cards(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette) {
         let t = Strings::for_settings(s);
         ui.vertical(|ui| {
             if s.modules.is_enabled(ModuleKind::Waveform) {
-                ui.push_id("waveform", |ui| self.waveform_card(ui, s, pal, t.waveform));
+                ui.push_id("waveform", |ui| {
+                    self.waveform_card(ui, s, pal, t.waveform, false)
+                });
             }
             if s.modules.is_enabled(ModuleKind::WaveTerrain) {
                 let mut local = s.terrain_settings();
                 ui.push_id("terrain", |ui| {
-                    self.waveform_card(ui, &mut local, pal, t.wave_terrain)
+                    self.waveform_card(ui, &mut local, pal, t.wave_terrain, true)
                 });
                 s.terrain.channel = local.analysis.channel;
                 s.terrain.options = local.waveform;
@@ -394,7 +437,14 @@ impl Controls {
         });
     }
 
-    fn waveform_card(&mut self, ui: &mut Ui, s: &mut Settings, pal: ThemePalette, title: &str) {
+    fn waveform_card(
+        &mut self,
+        ui: &mut Ui,
+        s: &mut Settings,
+        pal: ThemePalette,
+        title: &str,
+        is_terrain: bool,
+    ) {
         let t = Strings::for_settings(s);
         ui.vertical(|ui| {
             section_title(ui, title, pal);
@@ -425,9 +475,12 @@ impl Controls {
                                 Channel::Side,
                                 Channel::Pan,
                             ] {
-                                if pill(ui, s.analysis.channel == ch, t.channel_label(ch), pal)
-                                    .clicked()
-                                {
+                                let resp =
+                                    pill(ui, s.analysis.channel == ch, t.channel_label(ch), pal);
+                                info_panel::observe(&mut self.hovered_info, &resp, || {
+                                    info_panel::channel_1(t, s.language, is_terrain, ch)
+                                });
+                                if resp.clicked() {
                                     s.analysis.channel = ch;
                                 }
                             }
@@ -442,14 +495,16 @@ impl Controls {
                                 Channel2::Side,
                                 Channel2::Pan,
                             ] {
-                                if pill(
+                                let resp = pill(
                                     ui,
                                     s.waveform.channel_2 == ch2,
                                     t.channel_2_label(ch2),
                                     pal,
-                                )
-                                .clicked()
-                                {
+                                );
+                                info_panel::observe(&mut self.hovered_info, &resp, || {
+                                    info_panel::channel_2(t, s.language, is_terrain, ch2)
+                                });
+                                if resp.clicked() {
                                     s.waveform.channel_2 = ch2;
                                 }
                             }
@@ -461,14 +516,16 @@ impl Controls {
                                 WaveformColorMode::MultiBand,
                                 WaveformColorMode::ColorMap,
                             ] {
-                                if pill(
+                                let resp = pill(
                                     ui,
                                     s.view.color_mode == mode,
                                     t.color_mode_label(mode),
                                     pal,
-                                )
-                                .clicked()
-                                {
+                                );
+                                info_panel::observe(&mut self.hovered_info, &resp, || {
+                                    info_panel::color_mode(t, s.language, is_terrain, mode)
+                                });
+                                if resp.clicked() {
                                     s.view.color_mode = mode;
                                 }
                             }
@@ -481,7 +538,11 @@ impl Controls {
                                 WaveformHistory::Slow,
                             ] {
                                 let lbl = t.waveform_history_label(hist);
-                                if pill(ui, s.waveform.history == hist, lbl, pal).clicked() {
+                                let resp = pill(ui, s.waveform.history == hist, lbl, pal);
+                                info_panel::observe(&mut self.hovered_info, &resp, || {
+                                    info_panel::wave_history(t, s.language, is_terrain, hist)
+                                });
+                                if resp.clicked() {
                                     s.waveform.history = hist;
                                     match hist {
                                         WaveformHistory::Off => s.strip_ms = 4000,
@@ -509,11 +570,19 @@ impl Controls {
                             ui.painter()
                                 .rect_filled(link_r, CornerRadius::same(2), link_bg);
                             paint_link_icon(ui.painter(), link_r, link_fg);
-                            if link_resp.on_hover_text(t.link_speed_hint).clicked() {
+                            let link_resp = link_resp.on_hover_text(t.link_speed_hint);
+                            info_panel::observe(&mut self.hovered_info, &link_resp, || {
+                                info_panel::speed_link(t, s.language, is_terrain)
+                            });
+                            if link_resp.clicked() {
                                 s.waveform.sync_speed = !s.waveform.sync_speed;
                             }
                             muted_label(ui, &format!("{}:", t.speed), pal);
-                            speed_slider(ui, &mut s.waveform.speed, 165.0, t.speed_hint, pal);
+                            let speed_resp =
+                                speed_slider(ui, &mut s.waveform.speed, 165.0, t.speed_hint, pal);
+                            info_panel::observe(&mut self.hovered_info, &speed_resp, || {
+                                info_panel::speed_slider(t, s.language, is_terrain)
+                            });
                         });
                     });
 
@@ -524,25 +593,38 @@ impl Controls {
                         ui.spacing_mut().item_spacing = vec2(6.0, 8.0);
                         ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Loop:", pal);
-                            toggle_switch(ui, &mut s.waveform.loop_mode, true, pal);
+                            let resp = toggle_switch(ui, &mut s.waveform.loop_mode, true, pal);
+                            info_panel::observe(&mut self.hovered_info, &resp, || {
+                                info_panel::loop_toggle(t, s.language, is_terrain)
+                            });
                         });
                         ui.horizontal_wrapped(|ui| {
                             muted_label(ui, &format!("{}:", t.timecode_overlay), pal);
-                            toggle_switch(ui, &mut s.waveform.timecode_overlay, true, pal);
+                            let resp =
+                                toggle_switch(ui, &mut s.waveform.timecode_overlay, true, pal);
+                            info_panel::observe(&mut self.hovered_info, &resp, || {
+                                info_panel::timecode_toggle(t, s.language, is_terrain)
+                            });
                         });
                         ui.horizontal_wrapped(|ui| {
                             muted_label(ui, "Gain:", pal);
-                            ui.add(
+                            let resp = ui.add(
                                 egui::Slider::new(&mut s.strip_gain_db, -24.0..=24.0)
                                     .max_decimals(1)
                                     .suffix(" dB"),
                             );
+                            info_panel::observe(&mut self.hovered_info, &resp, || {
+                                info_panel::wave_gain(t, s.language, is_terrain)
+                            });
                         });
-                        muted_label(
-                            ui,
-                            &format!("{}: {} ms", t.window, s.effective_strip_ms()),
-                            pal,
+                        let win_resp = ui.label(
+                            RichText::new(format!("{}: {} ms", t.window, s.effective_strip_ms()))
+                                .font(FontId::monospace(11.0))
+                                .color(pal.muted),
                         );
+                        info_panel::observe(&mut self.hovered_info, &win_resp, || {
+                            info_panel::wave_window(t, s.language, is_terrain)
+                        });
                     });
                 });
             });
@@ -566,7 +648,7 @@ impl Controls {
                 ui.set_min_height(136.0);
                 ui.spacing_mut().item_spacing = vec2(6., 5.);
                 ui.spacing_mut().item_spacing = vec2(4.0, 6.0);
-                egui::ComboBox::from_id_salt("loudness_mode_combo")
+                let combo = egui::ComboBox::from_id_salt("loudness_mode_combo")
                     .width(168.0)
                     .selected_text(t.loudness_label(s.loudness))
                     .show_ui(ui, |ui| {
@@ -576,9 +658,16 @@ impl Controls {
                             Loudness::Integrated,
                             Loudness::TruePeak,
                         ] {
-                            ui.selectable_value(&mut s.loudness, mode, t.loudness_label(mode));
+                            let resp =
+                                ui.selectable_value(&mut s.loudness, mode, t.loudness_label(mode));
+                            info_panel::observe(&mut self.hovered_info, &resp, || {
+                                info_panel::loudness_mode(t, s.language, mode)
+                            });
                         }
                     });
+                info_panel::observe(&mut self.hovered_info, &combo.response, || {
+                    info_panel::loudness_mode(t, s.language, s.loudness)
+                });
                 let fmt =
                     |v: Option<f32>| v.map_or_else(|| "  ---".to_owned(), |x| format!("{x:+.1}"));
                 if let Some(snap) = data.snapshot {
@@ -597,10 +686,12 @@ impl Controls {
                 } else {
                     muted_label(ui, "M ---  S ---\nI ---  TP ---", pal);
                 }
-                if pill(ui, false, t.reset_loudness, pal)
-                    .on_hover_text(t.reset_loudness_hint)
-                    .clicked()
-                {
+                let reset_resp =
+                    pill(ui, false, t.reset_loudness, pal).on_hover_text(t.reset_loudness_hint);
+                info_panel::observe(&mut self.hovered_info, &reset_resp, || {
+                    info_panel::loudness_reset(t, s.language)
+                });
+                if reset_resp.clicked() {
                     *action = Some(Action::Reset);
                 }
             });
@@ -616,27 +707,44 @@ impl Controls {
                 ui.horizontal_wrapped(|ui| {
                     muted_label(ui, &format!("{}:", t.source_label), pal);
                     for ch in [Channel::Left, Channel::Right, Channel::Mid, Channel::Side] {
-                        if pill(ui, s.cymatics.channel == ch, t.channel_label(ch), pal).clicked() {
+                        let resp = pill(ui, s.cymatics.channel == ch, t.channel_label(ch), pal);
+                        info_panel::observe(&mut self.hovered_info, &resp, || {
+                            info_panel::cymatics_source(t, s.language, ch)
+                        });
+                        if resp.clicked() {
                             s.cymatics.channel = ch;
                         }
                     }
                 });
-                ui.add(
+                let gain_resp = ui.add(
                     egui::Slider::new(&mut s.cymatics.gain_db, -24.0..=36.0)
                         .text(t.gain)
                         .suffix(" dB"),
                 );
-                ui.add(egui::Slider::new(&mut s.cymatics.complexity, 2..=16).text(t.complexity));
-                ui.add(
+                info_panel::observe(&mut self.hovered_info, &gain_resp, || {
+                    info_panel::cymatics_param(t, s.language, info_panel::CymaticsParam::Gain)
+                });
+                let comp_resp = ui
+                    .add(egui::Slider::new(&mut s.cymatics.complexity, 2..=16).text(t.complexity));
+                info_panel::observe(&mut self.hovered_info, &comp_resp, || {
+                    info_panel::cymatics_param(t, s.language, info_panel::CymaticsParam::Complexity)
+                });
+                let resp_slider = ui.add(
                     egui::Slider::new(&mut s.cymatics.response_ms, 20.0..=1000.0)
                         .text(t.response)
                         .suffix(" ms"),
                 );
-                ui.add(
+                info_panel::observe(&mut self.hovered_info, &resp_slider, || {
+                    info_panel::cymatics_param(t, s.language, info_panel::CymaticsParam::Response)
+                });
+                let width_resp = ui.add(
                     egui::Slider::new(&mut s.cymatics.node_width, 0.03..=0.4)
                         .text(t.line_width)
                         .max_decimals(2),
                 );
+                info_panel::observe(&mut self.hovered_info, &width_resp, || {
+                    info_panel::cymatics_param(t, s.language, info_panel::CymaticsParam::LineWidth)
+                });
             });
         });
     }
@@ -652,10 +760,26 @@ impl Controls {
                 ui.spacing_mut().item_spacing = vec2(6., 5.);
                 ui.horizontal(|ui| {
                     muted_label(ui, &format!("{}:", t.scale), pal);
-                    if pill(ui, s.view.scale == Scale::Log, "Log", pal).clicked() {
+                    let log_resp = pill(ui, s.view.scale == Scale::Log, "Log", pal);
+                    info_panel::observe(&mut self.hovered_info, &log_resp, || {
+                        info_panel::spectrum_param(
+                            t,
+                            s.language,
+                            info_panel::SpectrumParam::ScaleLog,
+                        )
+                    });
+                    if log_resp.clicked() {
                         s.view.scale = Scale::Log;
                     }
-                    if pill(ui, s.view.scale == Scale::Linear, "Linear", pal).clicked() {
+                    let lin_resp = pill(ui, s.view.scale == Scale::Linear, "Linear", pal);
+                    info_panel::observe(&mut self.hovered_info, &lin_resp, || {
+                        info_panel::spectrum_param(
+                            t,
+                            s.language,
+                            info_panel::SpectrumParam::ScaleLinear,
+                        )
+                    });
+                    if lin_resp.clicked() {
                         s.view.scale = Scale::Linear;
                     }
                 });
@@ -663,7 +787,15 @@ impl Controls {
                     muted_label(ui, "FFT:", pal);
                     let div = (s.analysis.fft_size / s.analysis.hop_size).max(1);
                     for n in [2048, 4096, 8192] {
-                        if pill(ui, s.analysis.fft_size == n, &n.to_string(), pal).clicked() {
+                        let resp = pill(ui, s.analysis.fft_size == n, &n.to_string(), pal);
+                        info_panel::observe(&mut self.hovered_info, &resp, || {
+                            info_panel::spectrum_param(
+                                t,
+                                s.language,
+                                info_panel::SpectrumParam::Fft(n),
+                            )
+                        });
+                        if resp.clicked() {
                             s.analysis.fft_size = n;
                             s.analysis.hop_size = n / div;
                         }
@@ -671,23 +803,44 @@ impl Controls {
                 });
                 ui.horizontal(|ui| {
                     muted_label(ui, &format!("{}:", t.window), pal);
-                    if pill(ui, s.analysis.window == Window::Hann, "Hann", pal).clicked() {
+                    let hann_resp = pill(ui, s.analysis.window == Window::Hann, "Hann", pal);
+                    info_panel::observe(&mut self.hovered_info, &hann_resp, || {
+                        info_panel::spectrum_param(
+                            t,
+                            s.language,
+                            info_panel::SpectrumParam::WindowHann,
+                        )
+                    });
+                    if hann_resp.clicked() {
                         s.analysis.window = Window::Hann;
                     }
-                    if pill(
+                    let bh_resp = pill(
                         ui,
                         s.analysis.window == Window::BlackmanHarris,
                         "Blackman",
                         pal,
-                    )
-                    .clicked()
-                    {
+                    );
+                    info_panel::observe(&mut self.hovered_info, &bh_resp, || {
+                        info_panel::spectrum_param(
+                            t,
+                            s.language,
+                            info_panel::SpectrumParam::WindowBlackman,
+                        )
+                    });
+                    if bh_resp.clicked() {
                         s.analysis.window = Window::BlackmanHarris;
                     }
                 });
                 ui.horizontal(|ui| {
                     muted_label(ui, &format!("{}:", t.peak_hold), pal);
-                    toggle_switch(ui, &mut s.view.peak_hold, true, pal);
+                    let resp = toggle_switch(ui, &mut s.view.peak_hold, true, pal);
+                    info_panel::observe(&mut self.hovered_info, &resp, || {
+                        info_panel::spectrum_param(
+                            t,
+                            s.language,
+                            info_panel::SpectrumParam::PeakHold,
+                        )
+                    });
                 });
                 muted_label(
                     ui,
@@ -713,19 +866,25 @@ impl Controls {
                 ui.spacing_mut().item_spacing = vec2(6., 5.);
                 ui.horizontal(|ui| {
                     muted_label(ui, &format!("{}:", t.history), pal);
-                    ui.add(
+                    let resp = ui.add(
                         egui::Slider::new(&mut s.view.history_secs, 1.0..=30.0)
                             .max_decimals(0)
                             .suffix(" s"),
                     );
+                    info_panel::observe(&mut self.hovered_info, &resp, || {
+                        info_panel::spectrogram_param(t, s.language, false)
+                    });
                 });
                 ui.horizontal(|ui| {
                     muted_label(ui, &format!("{}:", t.floor), pal);
-                    ui.add(
+                    let resp = ui.add(
                         egui::Slider::new(&mut s.view.floor_db, -144.0..=-36.0)
                             .max_decimals(0)
                             .suffix(" dB"),
                     );
+                    info_panel::observe(&mut self.hovered_info, &resp, || {
+                        info_panel::spectrogram_param(t, s.language, true)
+                    });
                 });
                 muted_label(
                     ui,
@@ -741,20 +900,25 @@ impl Controls {
         ui.vertical(|ui| {
             section_title(ui, t.oscilloscope, pal);
             ui.add_space(2.0);
-            card_frame(pal).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.set_min_height(136.0);
-                ui.spacing_mut().item_spacing = vec2(6., 5.);
-                muted_label(ui, t.zero_crossing, pal);
-                muted_label(
-                    ui,
-                    &format!(
-                        "{}: {}",
-                        t.source_label,
-                        t.channel_label(s.analysis.channel)
-                    ),
-                    pal,
-                );
+            let frame_resp = card_frame(pal)
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.set_min_height(136.0);
+                    ui.spacing_mut().item_spacing = vec2(6., 5.);
+                    muted_label(ui, t.zero_crossing, pal);
+                    muted_label(
+                        ui,
+                        &format!(
+                            "{}: {}",
+                            t.source_label,
+                            t.channel_label(s.analysis.channel)
+                        ),
+                        pal,
+                    );
+                })
+                .response;
+            info_panel::observe(&mut self.hovered_info, &frame_resp, || {
+                info_panel::scope_info(t, s.language)
             });
         });
     }
@@ -781,25 +945,31 @@ impl Controls {
                 muted_label(ui, &format!("{}: {corr}", t.correlation), pal);
                 ui.horizontal_wrapped(|ui| {
                     for style in render_engine::StereoStyle::ALL {
-                        if pill(
+                        let resp = pill(
                             ui,
                             s.view.stereo_style == style,
                             t.stereo_style_label(style),
                             pal,
-                        )
-                        .clicked()
-                        {
+                        );
+                        info_panel::observe(&mut self.hovered_info, &resp, || {
+                            info_panel::stereo_style(s.language, style)
+                        });
+                        if resp.clicked() {
                             s.view.stereo_style = style;
                         }
                     }
                 });
-                ui.add(
-                    egui::Slider::new(&mut s.view.stereo_width, 0.5..=2.0)
-                        .text(t.stereo_width)
-                        .suffix("×")
-                        .fixed_decimals(2),
-                )
-                .on_hover_text(t.stereo_width_hint);
+                let width_resp = ui
+                    .add(
+                        egui::Slider::new(&mut s.view.stereo_width, 0.5..=2.0)
+                            .text(t.stereo_width)
+                            .suffix("×")
+                            .fixed_decimals(2),
+                    )
+                    .on_hover_text(t.stereo_width_hint);
+                info_panel::observe(&mut self.hovered_info, &width_resp, || {
+                    info_panel::stereo_width(s.language)
+                });
                 muted_label(ui, "Side ↔  ·  Mid ↕", pal);
             });
         });
@@ -815,11 +985,14 @@ impl Controls {
                 ui.set_min_height(136.0);
                 ui.spacing_mut().item_spacing = vec2(6., 5.);
                 muted_label(ui, &format!("{}:", t.vu_ref), pal);
-                ui.add(
+                let ref_resp = ui.add(
                     egui::Slider::new(&mut s.analysis.vu_reference_db, -24.0..=-6.0)
                         .max_decimals(0)
                         .suffix(" dB"),
                 );
+                info_panel::observe(&mut self.hovered_info, &ref_resp, || {
+                    info_panel::vu_ref(s.language)
+                });
                 let vu = data
                     .snapshot
                     .map_or_else(|| "---".to_owned(), |f| format!("{:+.1} VU", f.levels.vu));
@@ -836,7 +1009,11 @@ impl Controls {
             card_frame(pal).show(ui, |ui| {
                 ui.set_min_height(136.);
                 choices(ui, &ModuleKind::ALL, 102., 4, |ui, k, w| {
-                    if grid_pill(ui, s.modules.is_enabled(k), t.module_label(k), w, pal).clicked() {
+                    let resp = grid_pill(ui, s.modules.is_enabled(k), t.module_label(k), w, pal);
+                    info_panel::observe(&mut self.hovered_info, &resp, || {
+                        info_panel::module_toggle(t, s.language, k)
+                    });
+                    if resp.clicked() {
                         s.modules.toggle(k);
                     }
                 });
@@ -851,17 +1028,31 @@ impl Controls {
             card_frame(pal).show(ui, |ui| {
                 ui.set_min_height(48.);
                 ui.horizontal_wrapped(|ui| {
-                    if pill(ui, s.language == app_config::Language::En, "English", pal).clicked() {
+                    let en_resp = pill(ui, s.language == app_config::Language::En, "English", pal);
+                    info_panel::observe(&mut self.hovered_info, &en_resp, || {
+                        info_panel::appearance_control(
+                            t,
+                            s.language,
+                            info_panel::AppearanceControl::LanguageEn,
+                        )
+                    });
+                    if en_resp.clicked() {
                         s.language = app_config::Language::En;
                     }
-                    if pill(
+                    let id_resp = pill(
                         ui,
                         s.language == app_config::Language::Id,
                         "Bahasa Indonesia",
                         pal,
-                    )
-                    .clicked()
-                    {
+                    );
+                    info_panel::observe(&mut self.hovered_info, &id_resp, || {
+                        info_panel::appearance_control(
+                            t,
+                            s.language,
+                            info_panel::AppearanceControl::LanguageId,
+                        )
+                    });
+                    if id_resp.clicked() {
                         s.language = app_config::Language::Id;
                     }
                 });
@@ -875,7 +1066,15 @@ impl Controls {
             section_title(ui, t.theme, pal);
             card_frame(pal).show(ui, |ui| {
                 choices(ui, &ThemeName::ALL, 128., 5, |ui, k, w| {
-                    if grid_pill(ui, s.theme == k, k.label(), w, pal).clicked() {
+                    let resp = grid_pill(ui, s.theme == k, k.label(), w, pal);
+                    info_panel::observe(&mut self.hovered_info, &resp, || {
+                        info_panel::appearance_control(
+                            t,
+                            s.language,
+                            info_panel::AppearanceControl::ThemeBtn,
+                        )
+                    });
+                    if resp.clicked() {
                         s.theme = k;
                     }
                 });
@@ -888,16 +1087,22 @@ impl Controls {
             section_title(ui, t.color_map, pal);
             card_frame(pal).show(ui, |ui| {
                 choices(ui, &Palette::ALL_COLOR_MAPS, 166., 4, |ui, k, w| {
-                    if grid_pill(
+                    let resp = grid_pill(
                         ui,
                         s.view.palette == k && s.view.color_mode == WaveformColorMode::ColorMap,
                         k.label(),
                         w,
                         pal,
                     )
-                    .on_hover_text(t.color_map_hint)
-                    .clicked()
-                    {
+                    .on_hover_text(t.color_map_hint);
+                    info_panel::observe(&mut self.hovered_info, &resp, || {
+                        info_panel::appearance_control(
+                            t,
+                            s.language,
+                            info_panel::AppearanceControl::ColorMapBtn,
+                        )
+                    });
+                    if resp.clicked() {
                         s.view.color_mode = WaveformColorMode::ColorMap;
                         s.view.palette = k;
                     }
@@ -930,7 +1135,11 @@ impl Controls {
                         SourceAccessMode::InputOnly,
                         SourceAccessMode::AppAndDawOnly,
                     ] {
-                        if pill(ui, s.access_mode == mode, t.access_label(mode), pal).clicked() {
+                        let resp = pill(ui, s.access_mode == mode, t.access_label(mode), pal);
+                        info_panel::observe(&mut self.hovered_info, &resp, || {
+                            info_panel::audio_access(t, s.language, mode)
+                        });
+                        if resp.clicked() {
                             s.access_mode = mode;
                         }
                     }
@@ -960,7 +1169,7 @@ impl Controls {
                         |d| d.name.clone(),
                     );
                 ui.horizontal(|ui| {
-                    egui::ComboBox::from_id_salt("mini_audio_source")
+                    let combo = egui::ComboBox::from_id_salt("mini_audio_source")
                         .width((ui.available_width() - 84.).clamp(60., 520.))
                         .selected_text(&current_name)
                         .truncate()
@@ -1013,10 +1222,14 @@ impl Controls {
                                 ui.close();
                             }
                         });
-                    if pill(ui, false, t.refresh, pal)
-                        .on_hover_text(t.refresh_hint)
-                        .clicked()
-                    {
+                    info_panel::observe(&mut self.hovered_info, &combo.response, || {
+                        info_panel::audio_control(t, s.language, info_panel::AudioControl::Dropdown)
+                    });
+                    let ref_resp = pill(ui, false, t.refresh, pal).on_hover_text(t.refresh_hint);
+                    info_panel::observe(&mut self.hovered_info, &ref_resp, || {
+                        info_panel::audio_control(t, s.language, info_panel::AudioControl::Refresh)
+                    });
+                    if ref_resp.clicked() {
                         *action = Some(Action::Refresh);
                     }
                 });
@@ -1029,10 +1242,12 @@ impl Controls {
                             .color(pal.accent),
                     );
                     ui.add_space(8.0);
-                    if pill(ui, s.routing.mono, "Mono", pal)
-                        .on_hover_text(t.mono_hint)
-                        .clicked()
-                    {
+                    let mono_resp =
+                        pill(ui, s.routing.mono, "Mono", pal).on_hover_text(t.mono_hint);
+                    info_panel::observe(&mut self.hovered_info, &mono_resp, || {
+                        info_panel::audio_control(t, s.language, info_panel::AudioControl::Mono)
+                    });
+                    if mono_resp.clicked() {
                         s.routing.mono = !s.routing.mono;
                     }
                 });
@@ -1063,7 +1278,15 @@ impl Controls {
                         );
                         for ch in 0..ch_count {
                             let selected = s.routing.left as usize == ch;
-                            if routing_cell(ui, selected, "L", pal).clicked() {
+                            let resp = routing_cell(ui, selected, "L", pal);
+                            info_panel::observe(&mut self.hovered_info, &resp, || {
+                                info_panel::audio_control(
+                                    t,
+                                    s.language,
+                                    info_panel::AudioControl::MatrixLeft,
+                                )
+                            });
+                            if resp.clicked() {
                                 s.routing.left = ch as u8;
                             }
                         }
@@ -1077,7 +1300,15 @@ impl Controls {
                         );
                         for ch in 0..ch_count {
                             let selected = s.routing.right as usize == ch;
-                            if routing_cell(ui, selected, "R", pal).clicked() {
+                            let resp = routing_cell(ui, selected, "R", pal);
+                            info_panel::observe(&mut self.hovered_info, &resp, || {
+                                info_panel::audio_control(
+                                    t,
+                                    s.language,
+                                    info_panel::AudioControl::MatrixRight,
+                                )
+                            });
+                            if resp.clicked() {
                                 s.routing.right = ch as u8;
                             }
                         }
@@ -1088,7 +1319,7 @@ impl Controls {
     }
 
     fn monitor_card(
-        &self,
+        &mut self,
         ui: &mut Ui,
         s: &Settings,
         data: &Dashboard<'_>,
@@ -1102,16 +1333,30 @@ impl Controls {
             card_frame(pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.set_min_height(136.);
-                if pill(ui, false, t.auto_fit_monitor, pal).clicked() {
+                let fit_resp = pill(ui, false, t.auto_fit_monitor, pal);
+                info_panel::observe(&mut self.hovered_info, &fit_resp, || {
+                    info_panel::appearance_control(
+                        t,
+                        s.language,
+                        info_panel::AppearanceControl::AutoFit,
+                    )
+                });
+                if fit_resp.clicked() {
                     *action = Some(Action::Reposition(crate::RepositionTarget::FitMonitor));
                 }
                 if data.monitors.len() > 1 {
                     ui.horizontal_wrapped(|ui| {
                         for (idx, mon) in data.monitors.iter().enumerate() {
-                            if pill(ui, mon.is_current, &format!("#{}", idx + 1), pal)
-                                .on_hover_text(&mon.label)
-                                .clicked()
-                            {
+                            let resp = pill(ui, mon.is_current, &format!("#{}", idx + 1), pal)
+                                .on_hover_text(&mon.label);
+                            info_panel::observe(&mut self.hovered_info, &resp, || {
+                                info_panel::appearance_control(
+                                    t,
+                                    s.language,
+                                    info_panel::AppearanceControl::SwitchMonitor,
+                                )
+                            });
+                            if resp.clicked() {
                                 *action = Some(Action::MoveToMonitor(idx));
                             }
                         }
@@ -1136,44 +1381,54 @@ impl Controls {
         if !self.show_licenses {
             return;
         }
-        let response = egui::Modal::new(egui::Id::unique("about_application"))
-            .frame(card_frame(pal))
-            .show(ctx,|ui|{
-                ui.set_width((ctx.content_rect().width()-64.).clamp(120.,520.));
-                let mut close=false;
-                ui.horizontal(|ui|{
-                    ui.heading(t.about);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        close=ui.button("×").on_hover_text(t.close_about).clicked();
-                    });
-                });
-                ui.label(RichText::new("RustMeters").strong().color(pal.accent));
-                ui.monospace(format!("{} {}", t.version_label, env!("CARGO_PKG_VERSION")));
-                ui.label("SpectraWaves");
-                ui.separator();
-                ScrollArea::vertical().id_salt("about_license_scroll")
-                    .max_height((ctx.content_rect().height()-210.).clamp(30.,340.))
-                    .show(ui,|ui|{
-                        ui.label(RichText::new("Apache License 2.0").strong());
-                        ui.label(t.licensed_under);
-                        ui.hyperlink_to(t.view_license_github,
-                            "https://github.com/SpectraWaves/rustmeters?tab=Apache-2.0-1-ov-file");
-                        ui.hyperlink_to(t.source_code_link,
-                            "https://github.com/SpectraWaves/rustmeters");
-                        ui.add_space(8.);
-                        egui::CollapsingHeader::new(t.full_license_text).show(ui,|ui|{
-                            ui.add(egui::Label::new(include_str!("../../../assets/licenses/project-APACHE-2.0.txt")).wrap().selectable(true));
+        let response =
+            egui::Modal::new(egui::Id::unique("about_application"))
+                .frame(card_frame(pal))
+                .show(ctx, |ui| {
+                    ui.set_width((ctx.content_rect().width() - 64.).clamp(120., 520.));
+                    let mut close = false;
+                    ui.horizontal(|ui| {
+                        ui.heading(t.about);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            close = ui.button("×").on_hover_text(t.close_about).clicked();
                         });
-                        ui.separator();
-                        ui.label(RichText::new(t.third_party).strong());
-                        ui.label(t.built_with);
-                        ui.label(t.embedded_fonts);
-                        ui.label(t.third_party_note);
                     });
-                ui.add_space(6.);
-                close|=ui.button(t.close).clicked();
-                close
-            });
+                    ui.label(RichText::new("RustMeters").strong().color(pal.accent));
+                    ui.monospace(format!("{} {}", t.version_label, env!("CARGO_PKG_VERSION")));
+                    ui.label("SpectraWaves");
+                    ui.separator();
+                    ScrollArea::vertical()
+                        .id_salt("about_license_scroll")
+                        .max_height((ctx.content_rect().height() - 210.).clamp(30., 340.))
+                        .show(ui, |ui| {
+                            ui.label(RichText::new("Apache License 2.0").strong());
+                            ui.label(t.licensed_under);
+                            ui.hyperlink_to(t.view_license_github,
+                            "https://github.com/SpectraWaves/rustmeters?tab=Apache-2.0-1-ov-file");
+                            ui.hyperlink_to(
+                                t.source_code_link,
+                                "https://github.com/SpectraWaves/rustmeters",
+                            );
+                            ui.add_space(8.);
+                            egui::CollapsingHeader::new(t.full_license_text).show(ui, |ui| {
+                                ui.add(
+                                    egui::Label::new(include_str!(
+                                        "../../../assets/licenses/project-APACHE-2.0.txt"
+                                    ))
+                                    .wrap()
+                                    .selectable(true),
+                                );
+                            });
+                            ui.separator();
+                            ui.label(RichText::new(t.third_party).strong());
+                            ui.label(t.built_with);
+                            ui.label(t.embedded_fonts);
+                            ui.label(t.third_party_note);
+                        });
+                    ui.add_space(6.);
+                    close |= ui.button(t.close).clicked();
+                    close
+                });
         if response.inner || response.should_close() {
             self.show_licenses = false;
         }

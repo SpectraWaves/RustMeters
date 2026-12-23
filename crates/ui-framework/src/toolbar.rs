@@ -6,6 +6,7 @@ use crate::{
         toolbar_icon_btn, toolbar_text_btn,
     },
     i18n::Strings,
+    info_panel,
     theme::ThemePalette,
 };
 use app_config::{ModuleKind, Settings};
@@ -178,35 +179,57 @@ impl Controls {
                             let grip_resp = grip_resp
                                 .on_hover_cursor(CursorIcon::Grab)
                                 .on_hover_text(t.drag_move);
+                            info_panel::observe(&mut self.hovered_info, &grip_resp, || {
+                                info_panel::toolbar_control(
+                                    s.language,
+                                    info_panel::ToolbarControl::Grip,
+                                )
+                            });
                             if grip_resp.drag_started_by(egui::PointerButton::Primary) {
                                 *action = Some(Action::Drag);
                             }
 
                             let pinned = s.is_pinned();
-                            if toolbar_text_btn(ui, t.lock_on_top, pinned, pal)
+                            let pin_resp = toolbar_text_btn(ui, t.lock_on_top, pinned, pal)
                                 .on_hover_text(if pinned {
                                     t.lock_on_top_hint_pinned
                                 } else {
                                     t.lock_on_top_hint_unpinned
-                                })
-                                .clicked()
-                            {
+                                });
+                            info_panel::observe(&mut self.hovered_info, &pin_resp, || {
+                                info_panel::toolbar_control(
+                                    s.language,
+                                    info_panel::ToolbarControl::Pin,
+                                )
+                            });
+                            if pin_resp.clicked() {
                                 *s.pinned() = !pinned;
                             }
 
                             // 3. Quit button
-                            if toolbar_text_btn(ui, t.quit, false, pal)
-                                .on_hover_text(t.close_app)
-                                .clicked()
-                            {
+                            let quit_resp =
+                                toolbar_text_btn(ui, t.quit, false, pal).on_hover_text(t.close_app);
+                            info_panel::observe(&mut self.hovered_info, &quit_resp, || {
+                                info_panel::toolbar_control(
+                                    s.language,
+                                    info_panel::ToolbarControl::Quit,
+                                )
+                            });
+                            if quit_resp.clicked() {
                                 *action = Some(Action::Quit);
                             }
 
                             // 4. Minimize button (_)
-                            if toolbar_icon_btn(ui, vec2(22.0, 22.0), false, pal, paint_minimize)
-                                .on_hover_text(t.minimize_window)
-                                .clicked()
-                            {
+                            let min_resp =
+                                toolbar_icon_btn(ui, vec2(22.0, 22.0), false, pal, paint_minimize)
+                                    .on_hover_text(t.minimize_window);
+                            info_panel::observe(&mut self.hovered_info, &min_resp, || {
+                                info_panel::toolbar_control(
+                                    s.language,
+                                    info_panel::ToolbarControl::Minimize,
+                                )
+                            });
+                            if min_resp.clicked() {
                                 *action = Some(Action::Minimize);
                             }
 
@@ -214,6 +237,12 @@ impl Controls {
                             if strip.width() >= 470.0 {
                                 let preset_btn =
                                     dropdown_button(ui, "Preset", pal, paint_preset_icon);
+                                info_panel::observe(&mut self.hovered_info, &preset_btn, || {
+                                    info_panel::toolbar_control(
+                                        s.language,
+                                        info_panel::ToolbarControl::Preset,
+                                    )
+                                });
                                 Popup::menu(&preset_btn)
                                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                                     .show(|ui| {
@@ -292,6 +321,12 @@ impl Controls {
                             if strip.width() >= 580.0 {
                                 let repo_btn =
                                     dropdown_button(ui, t.reposition, pal, paint_reposition_icon);
+                                info_panel::observe(&mut self.hovered_info, &repo_btn, || {
+                                    info_panel::toolbar_control(
+                                        s.language,
+                                        info_panel::ToolbarControl::Reposition,
+                                    )
+                                });
                                 Popup::menu(&repo_btn).show(|ui| {
                                     ui.set_min_width(210.0);
                                     egui::ScrollArea::vertical().max_height(max_popup_h).show(
@@ -422,19 +457,23 @@ impl Controls {
                                     .rect_filled(dot_rect, CornerRadius::same(1), bg);
                                 paint_record_dot(ui.painter(), dot_rect, dot_color, running);
                             }
-                            if dot_resp
-                                .on_hover_text(if running {
-                                    t.capture_active_hint
-                                } else {
-                                    t.capture_stopped_hint
-                                })
-                                .clicked()
-                            {
+                            let dot_resp = dot_resp.on_hover_text(if running {
+                                t.capture_active_hint
+                            } else {
+                                t.capture_stopped_hint
+                            });
+                            info_panel::observe(&mut self.hovered_info, &dot_resp, || {
+                                info_panel::toolbar_control(
+                                    s.language,
+                                    info_panel::ToolbarControl::Capture,
+                                )
+                            });
+                            if dot_resp.clicked() {
                                 *action = Some(self.toggle(running));
                             }
 
                             // 9. Pause / Freeze button (||)
-                            if toolbar_icon_btn(
+                            let pause_resp = toolbar_icon_btn(
                                 ui,
                                 vec2(22.0, 22.0),
                                 data.frozen,
@@ -445,10 +484,14 @@ impl Controls {
                                 t.resume_meters_hint
                             } else {
                                 t.pause_display_hint
-                            })
-                            .clicked()
-                                && data.active
-                            {
+                            });
+                            info_panel::observe(&mut self.hovered_info, &pause_resp, || {
+                                info_panel::toolbar_control(
+                                    s.language,
+                                    info_panel::ToolbarControl::Freeze,
+                                )
+                            });
+                            if pause_resp.clicked() && data.active {
                                 *action = Some(Action::Freeze);
                             }
 
@@ -486,13 +529,20 @@ impl Controls {
                                     );
                                 }
                             }
-                            if set_resp.on_hover_text(t.toggle_settings_hint).clicked() {
+                            let set_resp = set_resp.on_hover_text(t.toggle_settings_hint);
+                            info_panel::observe(&mut self.hovered_info, &set_resp, || {
+                                info_panel::toolbar_control(
+                                    s.language,
+                                    info_panel::ToolbarControl::Settings,
+                                )
+                            });
+                            if set_resp.clicked() {
                                 self.settings_open = !expanded;
                                 s.diagnostics = false;
                             }
 
                             // 11. Hamburger menu button (≡) — toggle toolbar auto-hide vs pinned
-                            if toolbar_icon_btn(
+                            let pin_tb_resp = toolbar_icon_btn(
                                 ui,
                                 vec2(22.0, 22.0),
                                 !s.toolbar_pinned,
@@ -503,9 +553,14 @@ impl Controls {
                                 t.toolbar_autohide_hint
                             } else {
                                 t.toolbar_keep_hint
-                            })
-                            .clicked()
-                            {
+                            });
+                            info_panel::observe(&mut self.hovered_info, &pin_tb_resp, || {
+                                info_panel::toolbar_control(
+                                    s.language,
+                                    info_panel::ToolbarControl::PinToolbar,
+                                )
+                            });
+                            if pin_tb_resp.clicked() {
                                 s.toolbar_pinned = !s.toolbar_pinned;
                             }
                         });

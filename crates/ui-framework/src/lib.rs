@@ -3,6 +3,7 @@ mod cymatics;
 mod drawer;
 mod history;
 mod i18n;
+mod info_panel;
 mod layout;
 mod piano;
 mod preset_panel;
@@ -147,6 +148,7 @@ pub struct Controls {
     divider: strip::Divider,
     toolbar_until: Option<f64>,
     drawer_tab: drawer::Tab,
+    hovered_info: Option<info_panel::HoverInfo>,
     terrain: terrain::Terrain,
     cymatics: cymatics::Cymatics,
     pub source: Source,
@@ -164,6 +166,7 @@ impl Default for Controls {
             divider: Default::default(),
             toolbar_until: None,
             drawer_tab: Default::default(),
+            hovered_info: None,
             terrain: Default::default(),
             cymatics: Default::default(),
             histories: Default::default(),

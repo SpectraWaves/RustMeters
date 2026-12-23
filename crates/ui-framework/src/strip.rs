@@ -2,6 +2,7 @@ use crate::{
     Action, Controls, Dashboard,
     chrome::resize_borders,
     i18n::Strings,
+    info_panel,
     theme::{ThemePalette, palette},
 };
 use app_config::{Loudness, ModuleKind, Settings};
@@ -26,6 +27,7 @@ fn draw_module_order_controls(
     kind: ModuleKind,
     s: &mut Settings,
     pal: ThemePalette,
+    hovered_info: &mut Option<info_panel::HoverInfo>,
 ) {
     let t = Strings::for_settings(s);
     let w = 48.0;
@@ -59,6 +61,9 @@ fn draw_module_order_controls(
                 Sense::click(),
             )
             .on_hover_text(tip);
+        info_panel::observe(hovered_info, &resp, || {
+            info_panel::strip_order(s.language, kind, idx)
+        });
         if resp.hovered() {
             ui.painter()
                 .rect_filled(cell, CornerRadius::same(1), pal.control_hover);
@@ -103,7 +108,7 @@ fn draw_loudness_module(
     pal: ThemePalette,
     peak_hold: &mut [f32; 2],
     expanded: bool,
-) {
+) -> egui::Response {
     let t = Strings::for_settings(s);
     let p = ui.painter_at(r);
     p.rect_filled(r, 0.0, pal.meter_bg);
@@ -259,17 +264,17 @@ fn draw_loudness_module(
     } else {
         r
     };
-    if ui
+    let resp = ui
         .interact(
             click_rect,
             ui.scope_id().with("loudness_cycle"),
             Sense::click(),
         )
-        .on_hover_text(t.loudness_cycle_hint)
-        .clicked()
-    {
+        .on_hover_text(t.loudness_cycle_hint);
+    if resp.clicked() {
         s.loudness = s.loudness.next();
     }
+    resp
 }
 
 fn draw_vu_module(ui: &mut Ui, r: Rect, data: &Dashboard<'_>, pal: ThemePalette) {
@@ -578,6 +583,7 @@ impl Controls {
         let pal = palette(s.theme);
         let screen = ui.ctx().content_rect();
         let expanded = self.expanded(s);
+        self.hovered_info = None;
 
         // Top strip area (responsive clamp so drawer always stays usable on 800x600 & 720p)
         let mut strip = screen;
@@ -708,7 +714,18 @@ impl Controls {
                     timecode(ui, s.waveform.timecode_overlay);
                 }
                 ModuleKind::Loudness => {
-                    draw_loudness_module(ui, rect, s, data, pal, &mut self.peak_hold_db, expanded);
+                    let resp = draw_loudness_module(
+                        ui,
+                        rect,
+                        s,
+                        data,
+                        pal,
+                        &mut self.peak_hold_db,
+                        expanded,
+                    );
+                    info_panel::observe(&mut self.hovered_info, &resp, || {
+                        info_panel::loudness_badge(t, s.language)
+                    });
                 }
                 ModuleKind::Spectrum => {
                     layout.spectrum = to_vp(rect);
@@ -846,15 +863,19 @@ impl Controls {
                         .snapshot
                         .and_then(|f| f.levels.correlation)
                         .map_or_else(|| "—".to_owned(), |c| format!("{c:+.2}"));
-                    ui.interact(
-                        bar.expand(4.0),
-                        ui.scope_id().with("stereo_balance"),
-                        Sense::hover(),
-                    )
-                    .on_hover_text(format!(
-                        "{} · L / C / R\n{} {correlation}",
-                        t.stereo_balance, t.correlation
-                    ));
+                    let bal_resp = ui
+                        .interact(
+                            bar.expand(4.0),
+                            ui.scope_id().with("stereo_balance"),
+                            Sense::hover(),
+                        )
+                        .on_hover_text(format!(
+                            "{} · L / C / R\n{} {correlation}",
+                            t.stereo_balance, t.correlation
+                        ));
+                    info_panel::observe(&mut self.hovered_info, &bal_resp, || {
+                        info_panel::stereo_balance_bar(s.language)
+                    });
                 }
                 ModuleKind::Vu => {
                     draw_vu_module(ui, rect, data, pal);
@@ -866,7 +887,7 @@ impl Controls {
             }
 
             if expanded {
-                draw_module_order_controls(ui, rect, kind, s, pal);
+                draw_module_order_controls(ui, rect, kind, s, pal, &mut self.hovered_info);
             }
         }
 
@@ -913,14 +934,15 @@ impl Controls {
             );
         }
 
+        // Floating top-left custom toolbar (Screenshot 1 & 2!) — drawn before
+        // the drawer so hovered toolbar items update the Info panel same-frame.
+        self.show_toolbar(ui, strip, s, data, pal, action);
+
         // Integrated Settings Drawer below strip when expanded (Screenshot 1!)
         if expanded {
             let drawer = Rect::from_min_max(strip.left_bottom(), screen.max);
             self.show_drawer(ui, drawer, s, data, pal, action);
         }
-
-        // Floating top-left custom toolbar (Screenshot 1 & 2!)
-        self.show_toolbar(ui, strip, s, data, pal, action);
 
         // Crisp 1px outer hairline border on the frameless desktop window
         ui.painter().rect_stroke(
