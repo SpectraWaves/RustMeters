@@ -1,3 +1,6 @@
+pub mod github;
+pub mod verify;
+
 mod manifest;
 mod state;
 
@@ -12,6 +15,10 @@ pub enum Error {
     Manifest(String),
     #[error("invalid update state: {0}")]
     State(String),
+    #[error("network error: {0}")]
+    Network(String),
+    #[error("signature error: {0}")]
+    Signature(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
