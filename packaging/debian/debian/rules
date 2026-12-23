@@ -1,5 +1,5 @@
 #!/usr/bin/make -f
-# Minimeters Craft -- Debian binary/source packaging.
+# RustMeters -- Debian binary/source packaging.
 # Build with: dpkg-buildpackage -us -uc -b   (from the unpacked source tree,
 # with the packaging/debian/debian directory copied to ./debian first, and
 # crates vendored or network access available for `cargo fetch`).
@@ -20,35 +20,35 @@ override_dh_auto_test:
 override_dh_auto_install:
 	# Binary (installed under its public name, not the crate name "desktop")
 	install -D -m 0755 target/release/desktop \
-		debian/minimeters-craft/usr/bin/minimeters-craft
+		debian/rustmeters/usr/bin/rustmeters
 
 	# Desktop integration shipped in packaging/linux/
-	install -D -m 0644 packaging/linux/minimeters-craft.desktop \
-		debian/minimeters-craft/usr/share/applications/minimeters-craft.desktop
-	install -D -m 0644 packaging/linux/icons/minimeters-craft.svg \
-		debian/minimeters-craft/usr/share/icons/hicolor/scalable/apps/minimeters-craft.svg
+	install -D -m 0644 packaging/linux/rustmeters.desktop \
+		debian/rustmeters/usr/share/applications/rustmeters.desktop
+	install -D -m 0644 packaging/linux/icons/rustmeters.svg \
+		debian/rustmeters/usr/share/icons/hicolor/scalable/apps/rustmeters.svg
 	for size in 48 128 256; do \
-		mkdir -p debian/minimeters-craft/usr/share/icons/hicolor/$${size}x$${size}/apps; \
+		mkdir -p debian/rustmeters/usr/share/icons/hicolor/$${size}x$${size}/apps; \
 		rsvg-convert -w $$size -h $$size \
-			packaging/linux/icons/minimeters-craft.svg \
-			-o debian/minimeters-craft/usr/share/icons/hicolor/$${size}x$${size}/apps/minimeters-craft.png; \
+			packaging/linux/icons/rustmeters.svg \
+			-o debian/rustmeters/usr/share/icons/hicolor/$${size}x$${size}/apps/rustmeters.png; \
 	done
-	install -D -m 0644 packaging/linux/io.github.SpectraWaves.minimeters-craft.metainfo.xml \
-		debian/minimeters-craft/usr/share/metainfo/io.github.SpectraWaves.minimeters-craft.metainfo.xml
+	install -D -m 0644 packaging/linux/io.github.SpectraWaves.rustmeters.metainfo.xml \
+		debian/rustmeters/usr/share/metainfo/io.github.SpectraWaves.rustmeters.metainfo.xml
 
 	# Example/default configuration (the app embeds the defaults; user
-	# settings live in ~/.config/RustAudioMeter).
+	# settings live in ~/.config/RustMeters).
 	install -D -m 0644 config/default.toml \
-		debian/minimeters-craft/usr/share/minimeters-craft/default.toml
+		debian/rustmeters/usr/share/rustmeters/default.toml
 	install -D -m 0644 config/presets/default.toml \
-		debian/minimeters-craft/usr/share/minimeters-craft/presets/default.toml
+		debian/rustmeters/usr/share/rustmeters/presets/default.toml
 	install -D -m 0644 config/presets/analysis.toml \
-		debian/minimeters-craft/usr/share/minimeters-craft/presets/analysis.toml
+		debian/rustmeters/usr/share/rustmeters/presets/analysis.toml
 
 override_dh_installchangelogs:
 	dh_installchangelogs
 	# Ship the upstream README and license text as documentation as well.
 	install -D -m 0644 README.md \
-		debian/minimeters-craft/usr/share/doc/minimeters-craft/README.md
+		debian/rustmeters/usr/share/doc/rustmeters/README.md
 	install -D -m 0644 LICENSE \
-		debian/minimeters-craft/usr/share/doc/minimeters-craft/LICENSE
+		debian/rustmeters/usr/share/doc/rustmeters/LICENSE

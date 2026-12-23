@@ -1,5 +1,5 @@
 # Maintainer: SpectraWaves <spectrawaves@users.noreply.github.com>
-# Minimeters Craft -- real-time audio metering (Rust / wgpu / egui).
+# RustMeters -- real-time audio metering (Rust / wgpu / egui).
 #
 # Build a local package (Arch Linux and derivatives such as Manjaro,
 # Garuda, EndeavourOS, CachyOS):
@@ -14,12 +14,12 @@
 #   source=("$pkgname-$pkgver.tar.gz")
 # and build in the extracted directory.
 
-pkgname=minimeters-craft
+pkgname=rustmeters
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="Native real-time audio metering: spectrum, waveform, VU and loudness (LUFS)"
 arch=('x86_64')
-url="https://github.com/SpectraWaves/minimeters-craft"
+url="https://github.com/SpectraWaves/rustmeters"
 license=('Apache-2.0')
 depends=('glibc' 'gcc-libs' 'alsa-lib' 'wayland' 'libxkbcommon')
 makedepends=('cargo' 'rust' 'pkgconf' 'git' 'librsvg')
@@ -28,7 +28,7 @@ optdepends=('pulseaudio: pactl/parec for PulseAudio and PipeWire-Pulse monitor c
             'vulkan-icd-loader: Vulkan loader used by wgpu'
             'mesa-vulkan-drivers: software/typical Vulkan ICD for wgpu'
             'sway: swaymsg support for the window-dock reservation on Sway')
-source=("git+https://github.com/SpectraWaves/minimeters-craft.git#tag=v$pkgver")
+source=("git+https://github.com/SpectraWaves/rustmeters.git#tag=v$pkgver")
 sha256sums=('SKIP')
 
 # The git source is cloned into $srcdir/$pkgname, while a release tarball
@@ -61,35 +61,35 @@ check() {
 package() {
   _cd_source
 
-  install -Dm755 "target/release/desktop" "$pkgdir/usr/bin/minimeters-craft"
+  install -Dm755 "target/release/desktop" "$pkgdir/usr/bin/rustmeters"
 
-  install -Dm644 packaging/linux/minimeters-craft.desktop \
-    "$pkgdir/usr/share/applications/minimeters-craft.desktop"
+  install -Dm644 packaging/linux/rustmeters.desktop \
+    "$pkgdir/usr/share/applications/rustmeters.desktop"
 
-  install -Dm644 packaging/linux/icons/minimeters-craft.svg \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/minimeters-craft.svg"
+  install -Dm644 packaging/linux/icons/rustmeters.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/rustmeters.svg"
   for size in 48 128 256; do
     if command -v rsvg-convert >/dev/null 2>&1; then
       mkdir -p "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps"
       rsvg-convert -w "$size" -h "$size" \
-        packaging/linux/icons/minimeters-craft.svg \
-        -o "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/minimeters-craft.png"
+        packaging/linux/icons/rustmeters.svg \
+        -o "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/rustmeters.png"
     fi
   done
 
-  install -Dm644 packaging/linux/io.github.SpectraWaves.minimeters-craft.metainfo.xml \
-    "$pkgdir/usr/share/metainfo/io.github.SpectraWaves.minimeters-craft.metainfo.xml"
+  install -Dm644 packaging/linux/io.github.SpectraWaves.rustmeters.metainfo.xml \
+    "$pkgdir/usr/share/metainfo/io.github.SpectraWaves.rustmeters.metainfo.xml"
 
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
 
   # Example/default configuration. The application embeds the defaults and
-  # keeps user settings in $XDG_CONFIG_HOME/RustAudioMeter, so these files
+  # keeps user settings in $XDG_CONFIG_HOME/RustMeters, so these files
   # are reference copies only.
   install -Dm644 config/default.toml \
-    "$pkgdir/usr/share/minimeters-craft/default.toml"
+    "$pkgdir/usr/share/rustmeters/default.toml"
   install -Dm644 config/presets/default.toml \
-    "$pkgdir/usr/share/minimeters-craft/presets/default.toml"
+    "$pkgdir/usr/share/rustmeters/presets/default.toml"
   install -Dm644 config/presets/analysis.toml \
-    "$pkgdir/usr/share/minimeters-craft/presets/analysis.toml"
+    "$pkgdir/usr/share/rustmeters/presets/analysis.toml"
 }

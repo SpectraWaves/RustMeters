@@ -111,7 +111,7 @@ foreach ($row in $tree) {
 }
 $desktop = $active[$parents[0]]
 if ($desktop.name -ne 'desktop') { throw 'Expected desktop at the root of the tree' }
-$base = "RustAudioMeter-$($desktop.version)-windows-x86_64"
+$base = "RustMeters-$($desktop.version)-windows-x86_64"
 $entries = [ordered]@{ 'desktop.exe' = $exe; 'Cargo.lock' = $lock }
 $config = Join-Path $root 'config'
 foreach ($f in Get-ChildItem -LiteralPath $config -File -Recurse -Filter '*.toml') {
@@ -173,7 +173,7 @@ $sbom = [ordered]@{
     documentNamespace = "https://spdx.org/spdxdocs/$base-$([guid]::NewGuid())"
     creationInfo = [ordered]@{
         created = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
-        creators = @('Tool: RustAudioMeter-package.ps1')
+        creators = @('Tool: RustMeters-package.ps1')
         comment = "Cargo.lock normal edges for desktop on $target. Build/test-only dependencies and system libraries excluded."
     }
     packages = @($packages)

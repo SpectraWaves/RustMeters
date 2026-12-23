@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.SpectraWaves.minimeters-craft</id>
-  <name>Minimeters Craft</name>
+  <id>io.github.SpectraWaves.rustmeters</id>
+  <name>RustMeters</name>
   <summary>Real-time audio metering application</summary>
   <description>
     <p>
@@ -23,9 +23,9 @@
     <id>io.github.SpectraWaves</id>
     <name>SpectraWaves</name>
   </developer>
-  <launchable type="desktop-id">minimeters-craft.desktop</launchable>
-  <url type="homepage">https://github.com/SpectraWaves/minimeters-craft</url>
-  <url type="bugtracker">https://github.com/SpectraWaves/minimeters-craft/issues</url>
+  <launchable type="desktop-id">rustmeters.desktop</launchable>
+  <url type="homepage">https://github.com/SpectraWaves/rustmeters</url>
+  <url type="bugtracker">https://github.com/SpectraWaves/rustmeters/issues</url>
   <categories>
     <category>AudioVideo</category>
     <category>Audio</category>

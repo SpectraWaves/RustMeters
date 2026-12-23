@@ -1,4 +1,4 @@
-Source: minimeters-craft
+Source: rustmeters
 Section: sound
 Priority: optional
 Maintainer: SpectraWaves <spectrawaves@users.noreply.github.com>
@@ -12,11 +12,11 @@ Build-Depends: debhelper-compat (= 13),
  librsvg2-bin
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
-Homepage: https://github.com/SpectraWaves/minimeters-craft
-Vcs-Browser: https://github.com/SpectraWaves/minimeters-craft
-Vcs-Git: https://github.com/SpectraWaves/minimeters-craft.git
+Homepage: https://github.com/SpectraWaves/rustmeters
+Vcs-Browser: https://github.com/SpectraWaves/rustmeters
+Vcs-Git: https://github.com/SpectraWaves/rustmeters.git
 
-Package: minimeters-craft
+Package: rustmeters
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends}
 Recommends: pulseaudio-utils,
@@ -24,7 +24,7 @@ Recommends: pulseaudio-utils,
  mesa-vulkan-drivers
 Suggests: sway
 Description: real-time audio metering application
- Minimeters Craft is a native real-time audio metering application written
+ RustMeters is a native real-time audio metering application written
  in Rust. It captures system output (PipeWire/PulseAudio monitor source) or
  a device input (CPAL/ALSA), analyzes audio on the CPU, and renders meters
  on the GPU with wgpu.

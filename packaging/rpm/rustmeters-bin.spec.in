@@ -1,8 +1,8 @@
-# Binary RPM template for minimeters-craft.
+# Binary RPM template for rustmeters.
 # Used by scripts/package-linux.sh: the script stages the install tree,
-# packs it as SOURCES/minimeters-craft-stage.tar.gz, substitutes
+# packs it as SOURCES/rustmeters-stage.tar.gz, substitutes
 # @VERSION@ / @RELEASE@ below, and runs `rpmbuild -bb`.
-# For a from-source Fedora/RHEL build use minimeters-craft.spec instead.
+# For a from-source Fedora/RHEL build use rustmeters.spec instead.
 
 # The prebuilt binary is stripped (profile.release strip = "debuginfo"), so
 # there is no debuginfo to split out. Without this, Fedora's find-debuginfo
@@ -10,13 +10,13 @@
 # "Empty %files file .../debugsourcefiles.list".
 %global debug_package %{nil}
 
-Name:           minimeters-craft
+Name:           rustmeters
 Version:        @VERSION@
 Release:        @RELEASE@%{?dist}
 Summary:        Native real-time audio metering application (prebuilt binary)
 License:        Apache-2.0
-URL:            https://github.com/SpectraWaves/minimeters-craft
-Source0:        minimeters-craft-stage.tar.gz
+URL:            https://github.com/SpectraWaves/rustmeters
+Source0:        rustmeters-stage.tar.gz
 
 BuildArch:      x86_64
 
@@ -49,18 +49,18 @@ tar -xzf %{SOURCE0} -C %{buildroot}
 # (usr/bin, usr/share), so unpacking it is the whole install step.
 
 %files
-/usr/share/doc/minimeters-craft/LICENSE
-/usr/share/doc/minimeters-craft/README.md
-/usr/bin/minimeters-craft
-/usr/share/applications/minimeters-craft.desktop
-/usr/share/icons/hicolor/scalable/apps/minimeters-craft.svg
-/usr/share/icons/hicolor/48x48/apps/minimeters-craft.png
-/usr/share/icons/hicolor/128x128/apps/minimeters-craft.png
-/usr/share/icons/hicolor/256x256/apps/minimeters-craft.png
-/usr/share/metainfo/io.github.SpectraWaves.minimeters-craft.metainfo.xml
-/usr/share/minimeters-craft/default.toml
-/usr/share/minimeters-craft/presets/default.toml
-/usr/share/minimeters-craft/presets/analysis.toml
+/usr/share/doc/rustmeters/LICENSE
+/usr/share/doc/rustmeters/README.md
+/usr/bin/rustmeters
+/usr/share/applications/rustmeters.desktop
+/usr/share/icons/hicolor/scalable/apps/rustmeters.svg
+/usr/share/icons/hicolor/48x48/apps/rustmeters.png
+/usr/share/icons/hicolor/128x128/apps/rustmeters.png
+/usr/share/icons/hicolor/256x256/apps/rustmeters.png
+/usr/share/metainfo/io.github.SpectraWaves.rustmeters.metainfo.xml
+/usr/share/rustmeters/default.toml
+/usr/share/rustmeters/presets/default.toml
+/usr/share/rustmeters/presets/analysis.toml
 
 %changelog
 * Mon Dec 21 2026 SpectraWaves <spectrawaves@users.noreply.github.com> - @VERSION@-@RELEASE@

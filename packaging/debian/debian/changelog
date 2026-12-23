@@ -1,4 +1,4 @@
-minimeters-craft (0.1.0-1) unstable; urgency=medium
+rustmeters (0.1.0-1) unstable; urgency=medium
 
   * Initial Debian packaging: binary package with desktop entry, icon,
     AppStream metainfo, license and example presets.

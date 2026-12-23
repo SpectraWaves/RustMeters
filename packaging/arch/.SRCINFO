@@ -1,8 +1,8 @@
-pkgbase = minimeters-craft
+pkgbase = rustmeters
 	pkgdesc = Native real-time audio metering: spectrum, waveform, VU and loudness (LUFS)
 	pkgver = 0.1.0
 	pkgrel = 1
-	url = https://github.com/SpectraWaves/minimeters-craft
+	url = https://github.com/SpectraWaves/rustmeters
 	arch = x86_64
 	license = Apache-2.0
 	makedepends = cargo
@@ -20,7 +20,7 @@ pkgbase = minimeters-craft
 	optdepends = vulkan-icd-loader: Vulkan loader used by wgpu
 	optdepends = mesa-vulkan-drivers: software/typical Vulkan ICD for wgpu
 	optdepends = sway: swaymsg support for the window-dock reservation on Sway
-	source = git+https://github.com/SpectraWaves/minimeters-craft.git#tag=v0.1.0
+	source = git+https://github.com/SpectraWaves/rustmeters.git#tag=v0.1.0
 	sha256sums = SKIP
 
-pkgname = minimeters-craft
+pkgname = rustmeters

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <!-- Minimeters Craft icon: segmented audio meter bars (green -> yellow -> red)
+  <!-- RustMeters icon: segmented audio meter bars (green -> yellow -> red)
        on a dark rounded tile. Original artwork for this project. -->
   <rect x="2" y="2" width="124" height="124" rx="22" ry="22" fill="#14171c"/>
   <rect x="2" y="2" width="124" height="124" rx="22" ry="22" fill="none" stroke="#2b3038" stroke-width="2"/>

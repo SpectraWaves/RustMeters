@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: minimeters-craft
+Upstream-Name: rustmeters
 Upstream-Contact: SpectraWaves <spectrawaves@users.noreply.github.com>
-Source: https://github.com/SpectraWaves/minimeters-craft
+Source: https://github.com/SpectraWaves/rustmeters
 
 Files: *
 Copyright: 2026 SpectraWaves

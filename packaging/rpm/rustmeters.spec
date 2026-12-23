@@ -1,13 +1,13 @@
-# Minimeters Craft -- RPM packaging for Fedora / RHEL and derivatives
+# RustMeters -- RPM packaging for Fedora / RHEL and derivatives
 # (Fedora, RHEL, Rocky Linux, AlmaLinux, CentOS Stream, Oracle Linux,
 # openSUSE Leap/Tumbleweed).
 #
 # Build from a source tarball (see scripts/make-source-tarball.sh):
-#   rpmbuild -bb packaging/rpm/minimeters-craft.spec \
+#   rpmbuild -bb packaging/rpm/rustmeters.spec \
 #     --define "_sourcedir $PWD/dist" --define "_builddir $PWD/dist/build" ...
 # or, more simply, from the tarball in a clean tree:
-#   tar xf minimeters-craft-0.1.0.tar.gz
-#   rpmbuild -bb minimeters-craft-0.1.0/packaging/rpm/minimeters-craft.spec \
+#   tar xf rustmeters-0.1.0.tar.gz
+#   rpmbuild -bb rustmeters-0.1.0/packaging/rpm/rustmeters.spec \
 #     -D "_topdir $PWD/rpmbuild"   (after placing the tarball in SOURCES/)
 # Fedora/RHEL policy builds are offline: vendor the crates first with
 # `cargo vendor` (scripts/make-source-tarball.sh --vendor does this) and
@@ -19,15 +19,15 @@
 # fails with "Empty %files file .../debugsourcefiles.list".
 %global debug_package %{nil}
 
-Name:           minimeters-craft
+Name:           rustmeters
 Version:        0.1.0
 Release:        1%{?dist}
 Summary:        Native real-time audio metering application
 
 License:        Apache-2.0
-URL:            https://github.com/SpectraWaves/minimeters-craft
+URL:            https://github.com/SpectraWaves/rustmeters
 # Releases are expected as git tags "v0.1.0" matching Cargo.toml.
-Source0:        https://github.com/SpectraWaves/minimeters-craft/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
+Source0:        https://github.com/SpectraWaves/rustmeters/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 
 BuildRequires:  cargo
 BuildRequires:  rust
@@ -74,50 +74,50 @@ cargo build --release --locked -p desktop
 %check
 cargo test --release --locked -p desktop
 if command -v desktop-file-validate >/dev/null 2>&1; then
-    desktop-file-validate packaging/linux/minimeters-craft.desktop
+    desktop-file-validate packaging/linux/rustmeters.desktop
 fi
 
 %install
-install -D -m 0755 target/release/desktop %{buildroot}%{_bindir}/minimeters-craft
+install -D -m 0755 target/release/desktop %{buildroot}%{_bindir}/rustmeters
 
-install -D -m 0644 packaging/linux/minimeters-craft.desktop \
-    %{buildroot}%{_datadir}/applications/minimeters-craft.desktop
-install -D -m 0644 packaging/linux/icons/minimeters-craft.svg \
-    %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/minimeters-craft.svg
+install -D -m 0644 packaging/linux/rustmeters.desktop \
+    %{buildroot}%{_datadir}/applications/rustmeters.desktop
+install -D -m 0644 packaging/linux/icons/rustmeters.svg \
+    %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/rustmeters.svg
 for size in 48 128 256; do \
     if command -v rsvg-convert >/dev/null 2>&1; then \
         mkdir -p %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps; \
         rsvg-convert -w $size -h $size \
-            packaging/linux/icons/minimeters-craft.svg \
-            -o %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/minimeters-craft.png; \
+            packaging/linux/icons/rustmeters.svg \
+            -o %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/rustmeters.png; \
     fi; \
 done
-install -D -m 0644 packaging/linux/io.github.SpectraWaves.minimeters-craft.metainfo.xml \
-    %{buildroot}%{_datadir}/metainfo/io.github.SpectraWaves.minimeters-craft.metainfo.xml
+install -D -m 0644 packaging/linux/io.github.SpectraWaves.rustmeters.metainfo.xml \
+    %{buildroot}%{_datadir}/metainfo/io.github.SpectraWaves.rustmeters.metainfo.xml
 
 # Example/default configuration (the app embeds the defaults; user
-# settings live in ~/.config/RustAudioMeter).
+# settings live in ~/.config/RustMeters).
 install -D -m 0644 config/default.toml \
-    %{buildroot}%{_datadir}/minimeters-craft/default.toml
+    %{buildroot}%{_datadir}/rustmeters/default.toml
 install -D -m 0644 config/presets/default.toml \
-    %{buildroot}%{_datadir}/minimeters-craft/presets/default.toml
+    %{buildroot}%{_datadir}/rustmeters/presets/default.toml
 install -D -m 0644 config/presets/analysis.toml \
-    %{buildroot}%{_datadir}/minimeters-craft/presets/analysis.toml
+    %{buildroot}%{_datadir}/rustmeters/presets/analysis.toml
 
 %files
 %license LICENSE
 %doc README.md
-%{_bindir}/minimeters-craft
-%{_datadir}/applications/minimeters-craft.desktop
+%{_bindir}/rustmeters
+%{_datadir}/applications/rustmeters.desktop
 %dir %{_datadir}/icons/hicolor/scalable/apps
-%{_datadir}/icons/hicolor/scalable/apps/minimeters-craft.svg
-%{_datadir}/icons/hicolor/48x48/apps/minimeters-craft.png
-%{_datadir}/icons/hicolor/128x128/apps/minimeters-craft.png
-%{_datadir}/icons/hicolor/256x256/apps/minimeters-craft.png
-%{_datadir}/metainfo/io.github.SpectraWaves.minimeters-craft.metainfo.xml
-%{_datadir}/minimeters-craft/default.toml
-%{_datadir}/minimeters-craft/presets/default.toml
-%{_datadir}/minimeters-craft/presets/analysis.toml
+%{_datadir}/icons/hicolor/scalable/apps/rustmeters.svg
+%{_datadir}/icons/hicolor/48x48/apps/rustmeters.png
+%{_datadir}/icons/hicolor/128x128/apps/rustmeters.png
+%{_datadir}/icons/hicolor/256x256/apps/rustmeters.png
+%{_datadir}/metainfo/io.github.SpectraWaves.rustmeters.metainfo.xml
+%{_datadir}/rustmeters/default.toml
+%{_datadir}/rustmeters/presets/default.toml
+%{_datadir}/rustmeters/presets/analysis.toml
 
 %changelog
 * Mon Dec 21 2026 SpectraWaves <spectrawaves@users.noreply.github.com> - 0.1.0-1

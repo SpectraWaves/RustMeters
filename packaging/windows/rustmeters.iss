@@ -1,15 +1,15 @@
-; Minimeters Craft -- Inno Setup installer script (Windows x64)
+; RustMeters -- Inno Setup installer script (Windows x64)
 ;
 ; Build the Windows binary first, then compile this script:
 ;
 ;   powershell -ExecutionPolicy Bypass -File scripts\build.ps1
-;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\minimeters-craft.iss
+;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\windows\rustmeters.iss
 ;
 ; or in one go (locates ISCC.exe automatically):
 ;
 ;   powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Installer
 ;
-; Output: dist\MiniMetersCraft-0.1.0-setup.exe
+; Output: dist\RustMeters-0.1.0-setup.exe
 ;
 ; Why a hand-written Inno script kept failing before this file existed:
 ; the repository had NO .iss script at all (the pre-existing Windows
@@ -25,10 +25,10 @@
 ;     "desktop" without .exe and cannot be packaged by Inno.
 ; All paths below are therefore relative to this script's folder.
 
-#define MyAppName "Minimeters Craft"
+#define MyAppName "RustMeters"
 #define MyAppVersion "0.1.0"
 #define MyAppPublisher "SpectraWaves"
-#define MyAppURL "https://github.com/SpectraWaves/minimeters-craft"
+#define MyAppURL "https://github.com/SpectraWaves/rustmeters"
 
 [Setup]
 ; Keep this AppId stable forever -- it identifies the app for upgrades
@@ -41,11 +41,11 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}/releases
-DefaultDirName={autopf}\MinimetersCraft
+DefaultDirName={autopf}\RustMeters
 DisableProgramGroupPage=no
 LicenseFile=..\..\LICENSE
-SetupIconFile=icons\minimeters-craft.ico
-UninstallDisplayIcon={app}\MiniMetersCraft.exe
+SetupIconFile=icons\rustmeters.ico
+UninstallDisplayIcon={app}\RustMeters.exe
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
@@ -53,7 +53,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 OutputDir=..\..\dist
-OutputBaseFilename=MiniMetersCraft-{#MyAppVersion}-setup
+OutputBaseFilename=RustMeters-{#MyAppVersion}-setup
 
 [Languages]
 ; compiler:Default.isl ships with Inno Setup itself, so this entry can
@@ -66,20 +66,20 @@ Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "A
 [Files]
 ; Built by scripts\build.ps1 (cargo build --release -p desktop).
 ; Renamed on install: the crate/binary is called "desktop", the
-; installed application is "MiniMetersCraft.exe".
-Source: "..\..\target\release\desktop.exe"; DestDir: "{app}"; DestName: "MiniMetersCraft.exe"; Flags: ignoreversion
+; installed application is "RustMeters.exe".
+Source: "..\..\target\release\desktop.exe"; DestDir: "{app}"; DestName: "RustMeters.exe"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 ; Example configuration, mirroring the .zip layout from package.ps1.
 ; The application embeds the defaults and keeps user settings in
-; %APPDATA%\RustAudioMeter, so these are reference copies only.
+; %APPDATA%\RustMeters, so these are reference copies only.
 Source: "..\..\config\default.toml"; DestDir: "{app}\config"; Flags: ignoreversion
 Source: "..\..\config\presets\default.toml"; DestDir: "{app}\config\presets"; Flags: ignoreversion
 Source: "..\..\config\presets\analysis.toml"; DestDir: "{app}\config\presets"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\MiniMetersCraft.exe"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\MiniMetersCraft.exe"; Tasks: desktopicon
+Name: "{group}\{#MyAppName}"; Filename: "{app}\RustMeters.exe"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\RustMeters.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\MiniMetersCraft.exe"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\RustMeters.exe"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent

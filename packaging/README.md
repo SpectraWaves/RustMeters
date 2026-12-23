@@ -1,4 +1,4 @@
-# Linux Packaging — Minimeters Craft
+# Linux Packaging — RustMeters
 
 This repository can now produce native packages for the three major distro
 families (source recipes + a binary package builder):
@@ -7,7 +7,7 @@ families (source recipes + a binary package builder):
 |---|---|---|---|
 | **Arch** (`.pkg.tar.zst`) | Arch, Manjaro, Garuda, EndeavourOS, CachyOS, Artix | [`arch/PKGBUILD`](arch/PKGBUILD) (+ `.SRCINFO`) | `scripts/package-linux.sh --format arch` |
 | **Debian** (`.deb`) | Debian, Ubuntu, Linux Mint, Pop!_OS, Kali, PureOS, elementary OS | [`debian/debian/`](debian/debian/) (`control`, `rules`, `changelog`, `copyright`) | `scripts/package-linux.sh --format deb` |
-| **RPM** (`.rpm`) | Fedora, RHEL, Rocky Linux, AlmaLinux, CentOS Stream, Oracle Linux, openSUSE | [`rpm/minimeters-craft.spec`](rpm/minimeters-craft.spec) | `scripts/package-linux.sh --format rpm` |
+| **RPM** (`.rpm`) | Fedora, RHEL, Rocky Linux, AlmaLinux, CentOS Stream, Oracle Linux, openSUSE | [`rpm/rustmeters.spec`](rpm/rustmeters.spec) | `scripts/package-linux.sh --format rpm` |
 
 For releases, the AUR, or distro repositories use the **source recipes**;
 for quick distribution from an already compiled binary use the
@@ -18,25 +18,25 @@ for quick distribution from an already compiled binary use the
 ## Package contents (identical in every format)
 
 ```
-/usr/bin/minimeters-craft
-/usr/share/applications/minimeters-craft.desktop
-/usr/share/metainfo/io.github.SpectraWaves.minimeters-craft.metainfo.xml
-/usr/share/icons/hicolor/scalable/apps/minimeters-craft.svg
-/usr/share/icons/hicolor/{48x48,128x128,256x256}/apps/minimeters-craft.png   (when rsvg-convert/convert is available)
-/usr/share/doc/minimeters-craft/{LICENSE,README.md}        (script-built .deb/.rpm/.pkg; source-built .rpm uses the standard %license/%doc locations)
-/usr/share/minimeters-craft/default.toml
-/usr/share/minimeters-craft/presets/{default,analysis}.toml
+/usr/bin/rustmeters
+/usr/share/applications/rustmeters.desktop
+/usr/share/metainfo/io.github.SpectraWaves.rustmeters.metainfo.xml
+/usr/share/icons/hicolor/scalable/apps/rustmeters.svg
+/usr/share/icons/hicolor/{48x48,128x128,256x256}/apps/rustmeters.png   (when rsvg-convert/convert is available)
+/usr/share/doc/rustmeters/{LICENSE,README.md}        (script-built .deb/.rpm/.pkg; source-built .rpm uses the standard %license/%doc locations)
+/usr/share/rustmeters/default.toml
+/usr/share/rustmeters/presets/{default,analysis}.toml
 ```
 
 Notes:
 
 - The binary crate is named `desktop`; the package installs it as
-  **`minimeters-craft`** in `/usr/bin` (which is also what the `.desktop`
+  **`rustmeters`** in `/usr/bin` (which is also what the `.desktop`
   file launches).
-- The files in `/usr/share/minimeters-craft/` are example presets only.
+- The files in `/usr/share/rustmeters/` are example presets only.
   The application defaults are embedded in the binary
   (`config/default.toml`), and user settings are stored in
-  `$XDG_CONFIG_HOME/RustAudioMeter` (`~/.config/RustAudioMeter`).
+  `$XDG_CONFIG_HOME/RustMeters` (`~/.config/RustMeters`).
 - Core runtime dependencies (from the ELF): `glibc` + `libgcc_s` +
   `libasound` (ALSA via CPAL) + (Wayland/XKB, loaded dynamically).
 - Linux monitor capture shells out to external tools, hence recommended:
@@ -47,9 +47,9 @@ Notes:
   Sway. Without those, device input (ALSA/CPAL) still works; monitor
   sources simply find no device.
 
-Shared assets live in [`linux/`](linux/): `minimeters-craft.desktop`,
-`io.github.SpectraWaves.minimeters-craft.metainfo.xml` (AppStream), and
-`icons/minimeters-craft.svg`. Every source recipe and the binary script
+Shared assets live in [`linux/`](linux/): `rustmeters.desktop`,
+`io.github.SpectraWaves.rustmeters.metainfo.xml` (AppStream), and
+`icons/rustmeters.svg`. Every source recipe and the binary script
 use the same files, so desktop integration is consistent across distros.
 
 ---
@@ -78,14 +78,14 @@ Install the result:
 
 ```bash
 # Arch and derivatives
-sudo pacman -U dist/minimeters-craft-*-x86_64.pkg.tar.zst
+sudo pacman -U dist/rustmeters-*-x86_64.pkg.tar.zst
 
 # Debian/Ubuntu and derivatives (apt resolves Recommends from the repositories)
-sudo apt install ./dist/minimeters-craft_*_amd64.deb
-# or without apt: sudo dpkg -i dist/minimeters-craft_*_amd64.deb
+sudo apt install ./dist/rustmeters_*_amd64.deb
+# or without apt: sudo dpkg -i dist/rustmeters_*_amd64.deb
 
 # Fedora/RHEL and derivatives
-sudo dnf install ./dist/minimeters-craft-*.x86_64.rpm
+sudo dnf install ./dist/rustmeters-*.x86_64.rpm
 ```
 
 > A binary package built on one distro autodetects its ELF dependencies
@@ -102,13 +102,13 @@ Requires: `base-devel cargo rust pkgconf alsa-lib wayland libxkbcommon librsvg g
 
 ```bash
 # 1) from the git tag v0.1.0 (once the release is tagged):
-cp packaging/arch/PKGBUILD /tmp/build-minimeters-craft/
-cd /tmp/build-minimeters-craft
+cp packaging/arch/PKGBUILD /tmp/build-rustmeters/
+cd /tmp/build-rustmeters
 makepkg -si            # makepkg must not be run as root
 
 # 2) or from a local source tarball (no tag):
 scripts/make-source-tarball.sh
-mkdir -p /tmp/pkg && tar xf dist/minimeters-craft-0.1.0.tar.gz -C /tmp/pkg
+mkdir -p /tmp/pkg && tar xf dist/rustmeters-0.1.0.tar.gz -C /tmp/pkg
 # in the working copy of the PKGBUILD, change source= to
 #   source=("$pkgname-$pkgver.tar.gz")  and sha256sums to the file's hash,
 # then run makepkg -si in the directory containing PKGBUILD + tarball.
@@ -135,11 +135,11 @@ sudo apt install build-essential debhelper cargo rustc pkg-config \
 scripts/make-source-tarball.sh --vendor --orig
 
 mkdir -p ~/build && cd ~/build
-tar xf ~/path/to/repo/dist/minimeters-craft_0.1.0.orig.tar.gz
-cd minimeters-craft-0.1.0
+tar xf ~/path/to/repo/dist/rustmeters_0.1.0.orig.tar.gz
+cd rustmeters-0.1.0
 cp -r ~/path/to/repo/packaging/debian/debian ./debian
-dpkg-buildpackage -us -uc        # binary package -> ../minimeters-craft_0.1.0-1_amd64.deb
-sudo dpkg -i ../minimeters-craft_0.1.0-1_amd64.deb
+dpkg-buildpackage -us -uc        # binary package -> ../rustmeters_0.1.0-1_amd64.deb
+sudo dpkg -i ../rustmeters_0.1.0-1_amd64.deb
 ```
 
 Library `Depends` are resolved by debhelper from `${shlibs:Depends}`
@@ -160,10 +160,10 @@ sudo dnf install rpm-build cargo rust pkgconf-pkgconfig alsa-lib-devel \
 scripts/make-source-tarball.sh --vendor
 
 mkdir -p ~/rpmbuild/SOURCES
-cp dist/minimeters-craft-0.1.0.tar.gz ~/rpmbuild/SOURCES/
-rpmbuild -bb packaging/rpm/minimeters-craft.spec
+cp dist/rustmeters-0.1.0.tar.gz ~/rpmbuild/SOURCES/
+rpmbuild -bb packaging/rpm/rustmeters.spec
 
-sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/minimeters-craft-*.rpm
+sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/rustmeters-*.rpm
 ```
 
 On openSUSE (`zypper`) the BuildRequires name for rsvg-convert is
@@ -182,7 +182,7 @@ as artifacts.
 
 1. Keep the version in sync in four places: `Cargo.toml`
    (`workspace.package.version`) → `packaging/arch/PKGBUILD` (`pkgver`),
-   `packaging/rpm/minimeters-craft.spec` (`Version`),
+   `packaging/rpm/rustmeters.spec` (`Version`),
    `packaging/debian/debian/changelog`.
 2. Create the git tag `vX.Y.Z` (the PKGBUILD and spec point at it).
 3. Replace the maintainer placeholder
