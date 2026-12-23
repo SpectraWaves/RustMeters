@@ -269,8 +269,8 @@ fn capture(
 
 fn decode(bytes: &mut [u8], pending: &mut usize, out: &mut [f32]) -> usize {
     let complete = *pending / 8 * 8;
-    for (sample, chunk) in out.iter_mut().zip(bytes[..complete].chunks_exact(4)) {
-        *sample = f32::from_le_bytes(chunk.try_into().unwrap());
+    for (sample, chunk) in out.iter_mut().zip(bytes[..complete].as_chunks::<4>().0) {
+        *sample = f32::from_le_bytes(*chunk);
     }
     bytes.copy_within(complete..*pending, 0);
     *pending -= complete;
