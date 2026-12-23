@@ -61,8 +61,8 @@ fn run_check_with<F>(
     let _ = tx.send(UpdateEvent::CheckStarted);
     let outcome = fetch()
         .and_then(|bytes| {
-            let text = String::from_utf8(bytes)
-                .map_err(|e| crate::Error::Manifest(e.to_string()))?;
+            let text =
+                String::from_utf8(bytes).map_err(|e| crate::Error::Manifest(e.to_string()))?;
             Manifest::parse(&text)
         })
         .map(|manifest| {
@@ -79,7 +79,9 @@ fn run_check_with<F>(
     }
     let _ = tx.send(match outcome {
         Ok(event) => event,
-        Err(e) => UpdateEvent::Failed { reason: e.to_string() },
+        Err(e) => UpdateEvent::Failed {
+            reason: e.to_string(),
+        },
     });
 }
 
@@ -116,30 +118,32 @@ pub fn spawn_check(
 }
 
 /// Spawns the download thread for one manifest asset.
-pub fn spawn_download(
-    asset: ManifestAsset,
-    dest_dir: PathBuf,
-) -> Receiver<UpdateEvent> {
+pub fn spawn_download(asset: ManifestAsset, dest_dir: PathBuf) -> Receiver<UpdateEvent> {
     spawn(move |tx| {
         let client = match crate::github::client() {
             Ok(c) => c,
             Err(e) => {
-                let _ = tx.send(UpdateEvent::Failed { reason: e.to_string() });
+                let _ = tx.send(UpdateEvent::Failed {
+                    reason: e.to_string(),
+                });
                 return;
             }
         };
         let kind = asset.kind;
         let last_sent = std::cell::Cell::new(Instant::now() - crate::download::throttle_delay());
         let tx_progress = tx.clone();
-        let outcome = crate::download::download_asset(&client, &asset, &dest_dir, &move |received, total| {
-            if last_sent.get().elapsed() >= crate::download::throttle_delay() {
-                last_sent.set(Instant::now());
-                let _ = tx_progress.send(UpdateEvent::DownloadProgress { received, total });
-            }
-        });
+        let outcome =
+            crate::download::download_asset(&client, &asset, &dest_dir, &move |received, total| {
+                if last_sent.get().elapsed() >= crate::download::throttle_delay() {
+                    last_sent.set(Instant::now());
+                    let _ = tx_progress.send(UpdateEvent::DownloadProgress { received, total });
+                }
+            });
         let _ = tx.send(match outcome {
             Ok(path) => UpdateEvent::Downloaded { path, kind },
-            Err(e) => UpdateEvent::Failed { reason: e.to_string() },
+            Err(e) => UpdateEvent::Failed {
+                reason: e.to_string(),
+            },
         });
     })
 }
@@ -151,7 +155,10 @@ mod tests {
     #[test]
     fn gate_matrix() {
         let now = 2_000_000_000;
-        let fresh = UpdateState { last_checked_at: Some(now - 60), ..Default::default() };
+        let fresh = UpdateState {
+            last_checked_at: Some(now - 60),
+            ..Default::default()
+        };
         assert!(!should_check(&fresh, now, false));
         assert!(should_check(&fresh, now, true));
 
@@ -164,7 +171,10 @@ mod tests {
         let never = UpdateState::default();
         assert!(should_check(&never, now, false));
 
-        let disabled = UpdateState { enabled: false, ..Default::default() };
+        let disabled = UpdateState {
+            enabled: false,
+            ..Default::default()
+        };
         assert!(!should_check(&disabled, now, false));
         assert!(should_check(&disabled, now, true));
     }
@@ -176,8 +186,11 @@ mod tests {
         let mut state = UpdateState::default();
         let (tx, rx) = std::sync::mpsc::channel();
 
-        let empty_manifest = br#"{"schema_version":1,"version":"0.1.0","channel":"stable","assets":[]}"#;
-        run_check_with(&tx, "0.1.0", &store, &mut state, 1234, || Ok(empty_manifest.to_vec()));
+        let empty_manifest =
+            br#"{"schema_version":1,"version":"0.1.0","channel":"stable","assets":[]}"#;
+        run_check_with(&tx, "0.1.0", &store, &mut state, 1234, || {
+            Ok(empty_manifest.to_vec())
+        });
         // Empty assets fail validation -> Failed, and no stamp.
         match rx.try_recv().unwrap() {
             UpdateEvent::CheckStarted => {}
@@ -197,7 +210,9 @@ mod tests {
         let mut state = UpdateState::default();
         let (tx, rx) = std::sync::mpsc::channel();
         let manifest = br#"{"schema_version":1,"version":"0.2.0","channel":"stable","assets":[{"kind":"inno-setup","name":"s.exe","url":"https://example.invalid/s.exe","sha256":"0000000000000000000000000000000000000000000000000000000000000000","size":1}]}"#;
-        run_check_with(&tx, "0.1.0", &store, &mut state, 4321, || Ok(manifest.to_vec()));
+        run_check_with(&tx, "0.1.0", &store, &mut state, 4321, || {
+            Ok(manifest.to_vec())
+        });
         match rx.try_recv().unwrap() {
             UpdateEvent::CheckStarted => {}
             other => panic!("expected CheckStarted, got {other:?}"),

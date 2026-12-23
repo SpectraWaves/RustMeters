@@ -9,7 +9,7 @@ mod state;
 
 pub use manifest::{AssetKind, Channel, Manifest, ManifestAsset};
 pub use state::{StateStore, UpdateState};
-pub use worker::{should_check, spawn_check, spawn_download, UpdateEvent};
+pub use worker::{UpdateEvent, should_check, spawn_check, spawn_download};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

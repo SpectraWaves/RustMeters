@@ -9,6 +9,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+app-update = { version = "0.1.0", path = "crates/app-update" }
 audio-core = { version = "0.1.0", path = "crates/audio-core" }
 audio-ipc = { version = "0.1.0", path = "crates/audio-ipc" }
 audio-capture = { version = "0.1.0", path = "crates/audio-capture" }

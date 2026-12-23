@@ -10,7 +10,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 vst3 = "0.3.0"
 audio-core.workspace = true
-plugin-bridge = { path = "../plugin-bridge" }
+plugin-bridge = { version = "0.1.0", path = "../plugin-bridge" }
 
 [dev-dependencies]
 libloading = "0.9"

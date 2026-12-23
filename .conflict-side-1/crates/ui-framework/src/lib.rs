@@ -12,6 +12,7 @@ mod strip;
 mod terrain;
 mod theme;
 mod toolbar;
+mod update_panel;
 
 use app_config::{DpiMode, ResolvedDpi, Settings};
 use audio_capture::{Device, Source, State, Status};
@@ -84,10 +85,65 @@ pub enum Action {
     Quit,
     Reposition(RepositionTarget),
     MoveToMonitor(usize),
+    CheckForUpdates,
+    DownloadUpdate,
+    RestartUpdate,
+    SkipUpdate,
+    RemindLater,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum UpdateStatus {
+    Idle,
+    Checking,
+    Available,
+    Downloading,
+    Downloaded,
+    Installing,
+    UpToDate,
+    Failed,
+}
+
+/// Plain snapshot the desktop session fills before every frame; the panel
+/// only reads it and reports clicks back through `Action`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UpdateView {
+    pub current_version: String,
+    pub status: UpdateStatus,
+    pub latest_version: String,
+    pub mandatory: bool,
+    pub notes: String,
+    pub notes_url: String,
+    pub received: u64,
+    pub total: u64,
+    pub enabled: bool,
+    pub include_prereleases: bool,
+    pub error: String,
+    pub confirm_restart: bool,
+}
+
+impl Default for UpdateView {
+    fn default() -> Self {
+        Self {
+            current_version: String::new(),
+            status: UpdateStatus::Idle,
+            latest_version: String::new(),
+            mandatory: false,
+            notes: String::new(),
+            notes_url: String::new(),
+            received: 0,
+            total: 0,
+            enabled: true,
+            include_prereleases: false,
+            error: String::new(),
+            confirm_restart: false,
+        }
+    }
 }
 
 pub struct Controls {
     pub histories: history::Histories,
+    pub update: UpdateView,
     divider: strip::Divider,
     toolbar_until: Option<f64>,
     drawer_tab: drawer::Tab,
@@ -111,6 +167,7 @@ impl Default for Controls {
             terrain: Default::default(),
             cymatics: Default::default(),
             histories: Default::default(),
+            update: UpdateView::default(),
             source: Source::default_os_audio(),
             settings_open: false,
             preset: String::new(),
@@ -377,6 +434,8 @@ impl Controls {
             .max_height((ui.ctx().content_rect().height() - 110.).max(140.))
             .show(ui.ctx(), |ui| {
                 settings::show(ui, s);
+                ui.separator();
+                update_panel::show(ui, t, &mut self.update, &mut action);
                 ui.separator();
                 self.histories.panel(ui);
             });

@@ -642,6 +642,7 @@ version = "0.1.0"
 dependencies = [
  "analysis-engine",
  "app-config",
+ "app-update",
  "audio-capture",
  "egui",
  "egui-wgpu",
