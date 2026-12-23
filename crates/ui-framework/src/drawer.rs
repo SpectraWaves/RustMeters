@@ -22,6 +22,7 @@ pub(super) enum Tab {
     Audio,
     Appearance,
     History,
+    Updates,
 }
 fn tab_label(t: &Strings, tab: Tab) -> &'static str {
     match tab {
@@ -29,6 +30,7 @@ fn tab_label(t: &Strings, tab: Tab) -> &'static str {
         Tab::Audio => t.tab_audio,
         Tab::Appearance => t.tab_appearance,
         Tab::History => t.tab_history,
+        Tab::Updates => t.update_title,
     }
 }
 
@@ -99,6 +101,13 @@ fn footer_btn(ui: &mut Ui, label: &str, active: bool, pal: ThemePalette) -> egui
 }
 
 impl Controls {
+    pub fn reveal_updates(&mut self) {
+        self.drawer_tab = Tab::Updates;
+        self.settings_open = true;
+        self.show_help = false;
+        self.show_licenses = false;
+    }
+
     pub(crate) fn show_drawer(
         &mut self,
         ui: &mut Ui,
@@ -131,7 +140,13 @@ impl Controls {
         tabs.set_clip_rect(nav);
         tabs.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 6.;
-            for tab in [Tab::Modules, Tab::Audio, Tab::Appearance, Tab::History] {
+            for tab in [
+                Tab::Modules,
+                Tab::Audio,
+                Tab::Appearance,
+                Tab::History,
+                Tab::Updates,
+            ] {
                 if footer_btn(ui, tab_label(t, tab), self.drawer_tab == tab, pal).clicked() {
                     self.drawer_tab = tab;
                     self.show_help = false;
@@ -237,6 +252,7 @@ impl Controls {
                     }
                     Tab::Audio => self.audio_source_card(ui, s, data, pal, action),
                     Tab::History => self.histories.panel(ui),
+                    Tab::Updates => crate::update_panel::show(ui, t, &mut self.update, action),
                     Tab::Appearance => {
                         self.language_card(ui, s, pal);
                         ui.add_space(6.0);
@@ -1246,7 +1262,7 @@ fn settings_tabs_are_left_aligned_without_dpi() {
             }
         }
 
-        for tab in [Tab::Modules, Tab::Audio, Tab::Appearance] {
+        for tab in [Tab::Modules, Tab::Audio, Tab::Appearance, Tab::Updates] {
             controls.drawer_tab = tab;
             for width in [360., 800., 1280., 1920., 3000.] {
                 let rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 600.));
@@ -1285,6 +1301,13 @@ fn settings_tabs_are_left_aligned_without_dpi() {
                         "{tab:?} {width} {title}"
                     );
                 }
+                assert_eq!(
+                    labels
+                        .iter()
+                        .any(|(name, _)| name == "Check for updates on startup"),
+                    tab == Tab::Updates,
+                    "{tab:?} {width} update toggle"
+                );
             }
         }
     }

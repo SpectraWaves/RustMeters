@@ -782,6 +782,9 @@ impl Session {
                     self.update_status = UpdateStatus::Available;
                     let version = manifest.version.clone();
                     self.available = Some(*manifest);
+                    if self.settings.floating {
+                        self.controls.reveal_updates();
+                    }
                     self.reload_update_state();
                     let text = match self.settings.language {
                         app_config::Language::En => {
