@@ -1324,6 +1324,14 @@ pub(super) fn footer_control(t: &Strings, lang: Language, ctl: FooterControl) ->
             "Diagnostics (D)",
             "Toggles the DSP and GPU diagnostics card showing packet gaps, drops, and rendering metrics.",
         ),
+        (Language::Id, FooterControl::Vsync) => (
+            "V-Sync",
+            "Menyinkronkan presentasi frame dengan refresh rate layar (V-Sync aktif) atau present secepat mungkin tanpa sinkron (V-Sync mati). Batas FPS tetap berlaku.",
+        ),
+        (Language::En, FooterControl::Vsync) => (
+            "V-Sync",
+            "Syncs frame presentation to the display refresh rate (on) or presents as fast as possible without sync (off). The FPS cap still applies.",
+        ),
         (Language::Id, FooterControl::Close) => (
             "Tutup Pengaturan (S / Esc)",
             "Menutup laci pengaturan dan kembali ke tampilan bilah meter ringkas.",
@@ -1360,6 +1368,7 @@ pub(super) enum FooterControl {
     Status,
     Fps,
     Diag,
+    Vsync,
     Close,
     Help,
     Licenses,

@@ -357,6 +357,13 @@ impl Controls {
                 if diag_resp.clicked() {
                     s.diagnostics = !s.diagnostics;
                 }
+                let vsync_resp = pill(ui, s.vsync, t.vsync, pal);
+                info_panel::observe(&mut hovered_info, &vsync_resp, || {
+                    info_panel::footer_control(t, s.language, info_panel::FooterControl::Vsync)
+                });
+                if vsync_resp.clicked() {
+                    s.vsync = !s.vsync;
+                }
             }
 
             ui.add_space(6.);
