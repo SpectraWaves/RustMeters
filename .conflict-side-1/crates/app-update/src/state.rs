@@ -42,15 +42,12 @@ impl StateStore {
         match fs::read_to_string(&self.0) {
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(UpdateState::default()),
             Err(e) => Err(crate::Error::Io(e)),
-            Ok(text) => {
-                toml::from_str(&text).map_err(|e| crate::Error::State(e.to_string()))
-            }
+            Ok(text) => toml::from_str(&text).map_err(|e| crate::Error::State(e.to_string())),
         }
     }
 
     pub fn save(&self, state: &UpdateState) -> Result<(), crate::Error> {
-        let text = toml::to_string_pretty(state)
-            .map_err(|e| crate::Error::State(e.to_string()))?;
+        let text = toml::to_string_pretty(state).map_err(|e| crate::Error::State(e.to_string()))?;
         let Some(parent) = self.0.parent() else {
             return Err(crate::Error::State("missing parent directory".into()));
         };
@@ -84,12 +81,13 @@ mod tests {
     fn state_round_trips() {
         let dir = tempfile::tempdir().unwrap();
         let store = StateStore::new(dir.path());
-        let mut state = UpdateState::default();
-        state.enabled = false;
-        state.include_prereleases = true;
-        state.last_checked_at = Some(1_766_000_000);
-        state.skipped_version = Some("0.2.0".into());
-        state.pending_attempts = 2;
+        let state = UpdateState {
+            enabled: false,
+            include_prereleases: true,
+            last_checked_at: Some(1_766_000_000),
+            skipped_version: Some("0.2.0".into()),
+            pending_attempts: 2,
+        };
         store.save(&state).unwrap();
         assert_eq!(store.load().unwrap(), state);
         assert_eq!(store.path().file_name().unwrap(), "update-state.toml");

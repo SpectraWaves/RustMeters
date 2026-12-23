@@ -30,13 +30,15 @@ fn backup_path(current_exe: &Path) -> PathBuf {
 /// Extracts `desktop.exe` from a portable zip to `dest`.
 pub fn extract_portable_exe(zip_path: &Path, dest: &Path) -> Result<PathBuf, crate::Error> {
     let file = File::open(zip_path)?;
-    let mut archive = zip::ZipArchive::new(file)
-        .map_err(|e| crate::Error::Integrity(format!("bad zip: {e}")))?;
+    let mut archive =
+        zip::ZipArchive::new(file).map_err(|e| crate::Error::Integrity(format!("bad zip: {e}")))?;
     let mut entry = archive
         .by_name("desktop.exe")
         .map_err(|e| crate::Error::Integrity(format!("zip has no desktop.exe: {e}")))?;
     if entry.size() > 128 * 1024 * 1024 {
-        return Err(crate::Error::Integrity("portable exe entry too large".into()));
+        return Err(crate::Error::Integrity(
+            "portable exe entry too large".into(),
+        ));
     }
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)?;
@@ -66,7 +68,9 @@ pub fn install_portable(new_exe: &Path, current_exe: &Path) -> Result<PathBuf, c
 pub fn rollback_portable(current_exe: &Path) -> Result<(), crate::Error> {
     let bak = backup_path(current_exe);
     if !bak.exists() {
-        return Err(crate::Error::Integrity("no backup exe to roll back to".into()));
+        return Err(crate::Error::Integrity(
+            "no backup exe to roll back to".into(),
+        ));
     }
     let bad = {
         let mut name = current_exe.file_name().unwrap_or_default().to_os_string();

@@ -19,7 +19,10 @@ pub fn download_asset(
     dest_dir: &Path,
     on_progress: &dyn Fn(u64, u64),
 ) -> Result<PathBuf, crate::Error> {
-    if !asset.url.starts_with("https://") && !asset.url.starts_with("http://127.0.0.1") && !asset.url.starts_with("http://localhost") {
+    if !asset.url.starts_with("https://")
+        && !asset.url.starts_with("http://127.0.0.1")
+        && !asset.url.starts_with("http://localhost")
+    {
         return Err(crate::Error::Network(format!(
             "refusing non-https asset url {}",
             asset.url
@@ -120,7 +123,10 @@ mod tests {
         .unwrap();
         assert_eq!(std::fs::read(&dest).unwrap(), body);
         let seen = progress.lock().unwrap();
-        assert_eq!(seen.last().unwrap(), &(body.len() as u64, body.len() as u64));
+        assert_eq!(
+            seen.last().unwrap(),
+            &(body.len() as u64, body.len() as u64)
+        );
     }
 
     #[test]

@@ -57,10 +57,8 @@ mod tests {
     use super::*;
 
     fn test_keypair() -> (minisign::KeyPair, String) {
-        let kp = minisign::KeyPair::generate_unencrypted_keypair(
-            minisign::KeyAlgorithm::Ed25519,
-        )
-        .unwrap();
+        let kp = minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519)
+            .unwrap();
         let pk = kp.pk.to_base64();
         (kp, pk)
     }

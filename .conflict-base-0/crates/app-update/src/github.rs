@@ -44,7 +44,7 @@ fn beta_asset_urls(listing_json: &str) -> Option<(String, String)> {
         let Some(assets) = release.get("assets").and_then(|v| v.as_array()) else {
             continue;
         };
-        let mut found = |name: &str| {
+        let found = |name: &str| {
             assets.iter().find_map(|a| {
                 (a.get("name").and_then(|n| n.as_str()) == Some(name))
                     .then(|| a.get("browser_download_url").and_then(|u| u.as_str()))

@@ -43,8 +43,8 @@ pub struct Manifest {
 
 impl Manifest {
     pub fn parse(text: &str) -> Result<Self, crate::Error> {
-        let manifest: Self = serde_json::from_str(text)
-            .map_err(|e| crate::Error::Manifest(e.to_string()))?;
+        let manifest: Self =
+            serde_json::from_str(text).map_err(|e| crate::Error::Manifest(e.to_string()))?;
         manifest.validate()?;
         Ok(manifest)
     }
