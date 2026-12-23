@@ -74,18 +74,26 @@ impl App {
         let initial_mon = crate::app::monitor_info_from_handle(el.primary_monitor(), None);
         let (init_size, min_size) = self.session.prepare_initial_display(initial_mon);
         let floating = self.session.settings.floating;
+        let mut attrs = Window::default_attributes()
+            .with_title("RustMeters")
+            .with_decorations(!floating)
+            .with_resizable(true)
+            .with_theme(Some(winit::window::Theme::Dark))
+            .with_inner_size(init_size)
+            .with_min_inner_size(min_size)
+            .with_visible(!self.options.smoke);
+        #[cfg(windows)]
+        {
+            use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
+            use winit::window::Icon;
+            if let Ok(icon) = Icon::from_resource(1, None) {
+                attrs = attrs
+                    .with_window_icon(Some(icon.clone()))
+                    .with_taskbar_icon(Some(icon));
+            }
+        }
         let window = Arc::new(
-            el.create_window(
-                Window::default_attributes()
-                    .with_title("RustMeters")
-                    .with_decorations(!floating)
-                    .with_resizable(true)
-                    .with_theme(Some(winit::window::Theme::Dark))
-                    .with_inner_size(init_size)
-                    .with_min_inner_size(min_size)
-                    .with_visible(!self.options.smoke),
-            )
-            .map_err(|e| e.to_string())?,
+            el.create_window(attrs).map_err(|e| e.to_string())?,
         );
         self.session.expect_initial_resize(init_size.height);
         let mut gpu = Gpu::new(&window, self.proxy.clone(), self.session.settings.vsync)?;
