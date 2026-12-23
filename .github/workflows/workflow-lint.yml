@@ -31,11 +31,12 @@ jobs:
       - name: Run actionlint
         run: |
           ver="1.7.12"
+          tarball="actionlint_${ver}_linux_amd64.tar.gz"
           base="https://github.com/rhysd/actionlint/releases/download/v${ver}"
-          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "$base/actionlint_${ver}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" "$base/$tarball"
           curl -fsSL -o "$RUNNER_TEMP/checksums.txt" "$base/actionlint_${ver}_checksums.txt"
-          grep "actionlint_${ver}_linux_amd64.tar.gz" "$RUNNER_TEMP/checksums.txt" | (cd "$RUNNER_TEMP" && sha256sum -c -)
-          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          (cd "$RUNNER_TEMP" && grep -F "$tarball" checksums.txt | sha256sum -c -)
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color=false
       - name: Run zizmor
         run: pipx run --spec "zizmor==1.33.1" zizmor --min-severity=medium --min-confidence=high .github/workflows

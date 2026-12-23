@@ -40,7 +40,7 @@ replace_file() {
   local tmp
   tmp="$(mktemp)"
   sed -E "$script" "$path" > "$tmp"
-  if ! cmp -s "$path" "$tmp"; then
+  if [ "$(sha256sum < "$path")" != "$(sha256sum < "$tmp")" ]; then
     cp "$tmp" "$path"
     echo "$path: $label -> $VERSION"
     if [ "$is_cargo" = "1" ]; then
