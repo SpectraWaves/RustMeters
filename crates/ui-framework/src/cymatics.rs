@@ -1,6 +1,6 @@
 use analysis_engine::{Channel, Snapshot};
 use app_config::Settings;
-use egui::{Color32, ColorImage, Rect, TextureHandle, TextureOptions, Ui, pos2, vec2};
+use egui::{Color32, ColorImage, Rect, TextureHandle, TextureOptions, Ui, pos2};
 use std::f32::consts::PI;
 
 /// Audio-reactive Chladni-style nodal patterns from standing-wave modes.
@@ -55,14 +55,14 @@ fn cymatics_reacts_to_side_audio_and_holds_on_repeated_frames() {
         }
         output.drop_without_applying_deltas();
     };
-    paint(&mut state, &settings, &frame, vec2(401., 151.));
+    paint(&mut state, &settings, &frame, egui::vec2(401., 151.));
     assert_eq!(state.energy, [0.; 16]);
     settings.cymatics.channel = Channel::Side;
-    paint(&mut state, &settings, &frame, vec2(401., 151.));
+    paint(&mut state, &settings, &frame, egui::vec2(401., 151.));
     assert!(state.energy.iter().any(|v| *v > 0.01));
     assert!(state.energy.iter().all(|v| v.is_finite()));
     let held = state.energy;
-    paint(&mut state, &settings, &frame, vec2(401., 151.));
+    paint(&mut state, &settings, &frame, egui::vec2(401., 151.));
     assert_eq!(held, state.energy);
     let dominant = |bands: &[f32]| {
         bands
@@ -77,12 +77,12 @@ fn cymatics_reacts_to_side_audio_and_holds_on_repeated_frames() {
         let v = (2. * PI * 1760. * i as f32 / 48000.).sin() * 0.7;
         *pair = [v, -v];
     }
-    paint(&mut state, &settings, &frame, vec2(401., 151.));
+    paint(&mut state, &settings, &frame, egui::vec2(401., 151.));
     assert!(dominant(&state.energy) > dominant(&held));
     // Resizing to extreme wide/tall panels must still fill the rect (the
     // paint closure asserts the texture bounds) with the square plate
     // cover-cropped instead of stretched.
-    for size in [vec2(1200., 120.), vec2(120., 900.), vec2(64., 64.)] {
+    for size in [egui::vec2(1200., 120.), egui::vec2(120., 900.), egui::vec2(64., 64.)] {
         paint(&mut state, &settings, &frame, size);
         assert!(state.energy.iter().all(|v| v.is_finite()));
     }
