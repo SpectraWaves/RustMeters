@@ -47,11 +47,11 @@ impl Dock {
             self.release();
             return Ok(());
         }
-        if let Some(w) = &self.worker {
-            if let Ok(e) = w.error.try_recv() {
-                self.release();
-                return Err(e);
-            }
+        if let Some(w) = &self.worker
+            && let Ok(e) = w.error.try_recv()
+        {
+            self.release();
+            return Err(e);
         }
         let request = Request {
             bottom,

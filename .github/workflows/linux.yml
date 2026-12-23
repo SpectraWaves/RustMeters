@@ -30,12 +30,25 @@ jobs:
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
           cargo check --workspace --all-targets --locked
-      - run: bash scripts/build-linux.sh
-      - run: cargo test --release --workspace --locked
-      - run: bash scripts/test-linux-dock.sh
-      - run: xvfb-run -a target/release/desktop --smoke
-      - run: xvfb-run -a bash scripts/test-linux-monitor.sh
+      - name: Build Linux application and VST3 bundle
+        run: bash scripts/build-linux.sh
+      - name: Test all workspace crates (release)
+        run: cargo test --release --workspace --locked
+      - name: Test dock exclusive-zone reservation under headless sway
+        run: bash scripts/test-linux-dock.sh
+      - name: Smoke-test the desktop binary under Xvfb
+        run: xvfb-run -a target/release/desktop --smoke
+      - name: Test PulseAudio monitor capture under Xvfb
+        run: xvfb-run -a bash scripts/test-linux-monitor.sh
+      - name: Upload sway log for dock test failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-sway-test-log
+          path: target/sway-test.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x86_64
           path: dist/*.tar.gz
+          if-no-files-found: error

@@ -164,10 +164,10 @@ impl Dispatch<wl_output::WlOutput, ()> for State {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let wl_output::Event::Name { name } = event {
-            if let Some((_, n)) = state.outputs.iter_mut().find(|(o, _)| o == output) {
-                *n = name;
-            }
+        if let wl_output::Event::Name { name } = event
+            && let Some((_, n)) = state.outputs.iter_mut().find(|(o, _)| o == output)
+        {
+            *n = name;
         }
     }
 }
