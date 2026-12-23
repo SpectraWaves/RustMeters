@@ -88,7 +88,7 @@ impl App {
             .map_err(|e| e.to_string())?,
         );
         self.session.expect_initial_resize(init_size.height);
-        let mut gpu = Gpu::new(&window, self.proxy.clone())?;
+        let mut gpu = Gpu::new(&window, self.proxy.clone(), self.session.settings.vsync)?;
         self.session.sync_display(&window, &mut gpu, false);
         if !self.options.smoke {
             self.session.position_initial(&window, gpu.max_texture_dim);
@@ -123,7 +123,7 @@ impl App {
         self.session.visibility(false);
         self.gpu = None;
         if let Some(window) = &self.window {
-            match Gpu::new(window, self.proxy.clone()) {
+            match Gpu::new(window, self.proxy.clone(), self.session.settings.vsync) {
                 Ok(mut gpu) => {
                     self.session.sync_display(window, &mut gpu, false);
                     self.gpu = Some(gpu);
