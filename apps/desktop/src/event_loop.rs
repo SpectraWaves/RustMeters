@@ -94,9 +94,7 @@ impl App {
         }
         #[cfg(target_os = "linux")]
         {
-            use winit::platform::{
-                wayland::WindowAttributesExtWayland, x11::WindowAttributesExtX11,
-            };
+            use winit::platform::wayland::WindowAttributesExtWayland;
             if let Some(icon) = crate::linux_icon::window_icon() {
                 attrs = attrs.with_window_icon(Some(icon));
             }

@@ -10,7 +10,7 @@
 
 use winit::window::Icon;
 
-const ICON_PNG: &[u8] = include_bytes!("../../packaging/linux/icons/rustmeters-256.png");
+const ICON_PNG: &[u8] = include_bytes!("../../../packaging/linux/icons/rustmeters-256.png");
 
 pub fn window_icon() -> Option<Icon> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(ICON_PNG));
