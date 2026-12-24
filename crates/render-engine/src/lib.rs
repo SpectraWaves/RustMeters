@@ -12,7 +12,7 @@ use history::{History, compatible};
 use resources::{Params, Resources};
 use wgpu::{Device, Queue, RenderPass, TextureFormat};
 
-pub use view::{Layout, Palette, Rect, Scale, StereoStyle, View, WaveformColorMode};
+pub use view::{Layout, Palette, Rect, Scale, SpectrumMode, StereoStyle, View, WaveformColorMode};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Stats {
@@ -164,7 +164,9 @@ impl Meters {
             options: [
                 u32::from(self.resources.srgb)
                     | (((view.dpi_scale.clamp(0.5, 6.0) * 1000.0).round() as u32) << 16),
-                view.peak_hold.into(),
+                u32::from(view.peak_hold)
+                    | ((view.spectrum_mode as u32) << 1)
+                    | (((view.color_bars_opacity.clamp(0.0, 1.0) * 1000.0).round() as u32) << 16),
                 view.multiband.into(),
                 if view.ribbon {
                     match view.color_mode {

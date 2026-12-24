@@ -6,7 +6,7 @@ use crate::{
 use analysis_engine::Channel;
 use app_config::{Channel2, Language, Loudness, ModuleKind, SourceAccessMode, WaveformHistory};
 use egui::{FontId, Rect, Response, RichText, ScrollArea, Ui, pos2, vec2};
-use render_engine::{StereoStyle, WaveformColorMode};
+use render_engine::{SpectrumMode, StereoStyle, WaveformColorMode};
 
 const MIN_PANEL_WIDTH: f32 = 220.0;
 const MAX_PANEL_WIDTH: f32 = 640.0;
@@ -943,6 +943,45 @@ pub(super) fn spectrum_param(t: &Strings, lang: Language, param: SpectrumParam) 
             "Peak Hold",
             "Holds each frequency bin's highest recent value on Spectrum so brief spikes remain visible.",
         ),
+        (Language::Id, SpectrumParam::Mode(SpectrumMode::Fft)) => (
+            "Mode · FFT",
+            "Menampilkan hanya garis kurva FFT untuk kanal Mid dan Side.",
+        ),
+        (Language::En, SpectrumParam::Mode(SpectrumMode::Fft)) => {
+            ("Mode · FFT", "Shows only the Mid and Side FFT trace lines.")
+        }
+        (Language::Id, SpectrumParam::Mode(SpectrumMode::ColorBars)) => (
+            "Mode · Batang Warna",
+            "Menampilkan kolom energi frekuensi bercahaya (Color Bars) menggunakan palet Color Map aktif tanpa garis FFT.",
+        ),
+        (Language::En, SpectrumParam::Mode(SpectrumMode::ColorBars)) => (
+            "Mode · Color Bars",
+            "Shows glowing vertical frequency Color Bars driven by the active Color Map without FFT lines.",
+        ),
+        (Language::Id, SpectrumParam::Mode(SpectrumMode::Both)) => (
+            "Mode · Keduanya",
+            "Menggabungkan batang warna bercahaya (Color Bars) di belakang garis kurva FFT Mid dan Side.",
+        ),
+        (Language::En, SpectrumParam::Mode(SpectrumMode::Both)) => (
+            "Mode · Both",
+            "Layers glowing vertical Color Bars behind crisp Mid and Side FFT trace lines.",
+        ),
+        (Language::Id, SpectrumParam::ColorBarsOpacity) => (
+            "Opasitas Batang Warna",
+            "Mengatur tingkat kecerahan/transparansi Color Bars di belakang atau di dalam tampilan Spektrum (0.00 – 1.00).",
+        ),
+        (Language::En, SpectrumParam::ColorBarsOpacity) => (
+            "Color Bars Opacity",
+            "Adjusts the brightness/opacity of the Spectrum Color Bars overlay (0.00 – 1.00).",
+        ),
+        (Language::Id, SpectrumParam::ColorMap) => (
+            "Peta Warna Spektrum",
+            "Memilih gradasi Color Map untuk Color Bars pada Spektrum (berbagi palet dengan Spektrogram).",
+        ),
+        (Language::En, SpectrumParam::ColorMap) => (
+            "Spectrum Color Map",
+            "Selects the Color Map gradient used by Spectrum Color Bars (shared with Spectrogram).",
+        ),
     };
     HoverInfo {
         context: t.spectrum,
@@ -958,6 +997,9 @@ pub(super) enum SpectrumParam {
     WindowHann,
     WindowBlackman,
     PeakHold,
+    Mode(SpectrumMode),
+    ColorBarsOpacity,
+    ColorMap,
 }
 
 pub(super) fn spectrogram_param(t: &Strings, lang: Language, is_floor: bool) -> HoverInfo {
@@ -1220,11 +1262,11 @@ pub(super) fn appearance_control(t: &Strings, lang: Language, ctl: AppearanceCon
         ),
         (Language::Id, AppearanceControl::ColorMapBtn) => (
             "Palet Color Map",
-            "Mengaktifkan mode Peta Warna dan menerapkan gradasi ini ke Waveform, Spektrogram, serta Wave Terrain.",
+            "Mengaktifkan mode Peta Warna dan menerapkan gradasi ini ke Color Bars Spektrum, Spektrogram, Waveform, serta Wave Terrain.",
         ),
         (Language::En, AppearanceControl::ColorMapBtn) => (
             "Color Map Palette",
-            "Switches to Color Map mode and applies this gradient across Waveform, Spectrogram, and Wave Terrain.",
+            "Switches to Color Map mode and applies this gradient across Spectrum Color Bars, Spectrogram, Waveform, and Wave Terrain.",
         ),
         (Language::Id, AppearanceControl::AutoFit) => (
             "Sesuaikan ke Monitor",

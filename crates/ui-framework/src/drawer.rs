@@ -14,7 +14,7 @@ use egui::{
     Align2, CornerRadius, FontId, Frame, Margin, Rect, RichText, ScrollArea, Sense, Stroke, Ui,
     pos2, vec2,
 };
-use render_engine::{Palette, Scale, WaveformColorMode};
+use render_engine::{Palette, Scale, SpectrumMode, WaveformColorMode};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub(super) enum Tab {
@@ -837,6 +837,104 @@ impl Controls {
                     if bh_resp.clicked() {
                         s.analysis.window = Window::BlackmanHarris;
                     }
+                });
+                ui.horizontal_wrapped(|ui| {
+                    muted_label(ui, &format!("{}:", t.mode_label), pal);
+                    for mode in SpectrumMode::ALL {
+                        let resp = pill(
+                            ui,
+                            s.view.spectrum_mode == mode,
+                            t.spectrum_mode_label(mode),
+                            pal,
+                        );
+                        info_panel::observe(&mut self.hovered_info, &resp, || {
+                            info_panel::spectrum_param(
+                                t,
+                                s.language,
+                                info_panel::SpectrumParam::Mode(mode),
+                            )
+                        });
+                        if resp.clicked() {
+                            s.view.spectrum_mode = mode;
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
+                    muted_label(ui, &format!("{}:", t.opacity_label), pal);
+                    let resp = ui.add_enabled(
+                        s.view.spectrum_mode != SpectrumMode::Fft,
+                        egui::Slider::new(&mut s.view.color_bars_opacity, 0.0..=1.0)
+                            .fixed_decimals(2),
+                    );
+                    info_panel::observe(&mut self.hovered_info, &resp, || {
+                        info_panel::spectrum_param(
+                            t,
+                            s.language,
+                            info_panel::SpectrumParam::ColorBarsOpacity,
+                        )
+                    });
+                });
+                ui.horizontal(|ui| {
+                    muted_label(ui, &format!("{}:", t.color_map), pal);
+                    let width = (ui.available_width() - 4.0).clamp(96.0, 160.0);
+                    let combo = egui::ComboBox::from_id_salt("spectrum_color_map")
+                        .selected_text(s.view.palette.label())
+                        .width(width)
+                        .show_ui(ui, |ui| {
+                            for p in Palette::ALL_COLOR_MAPS {
+                                let resp = ui.selectable_value(&mut s.view.palette, p, p.label());
+                                info_panel::observe(&mut self.hovered_info, &resp, || {
+                                    info_panel::spectrum_param(
+                                        t,
+                                        s.language,
+                                        info_panel::SpectrumParam::ColorMap,
+                                    )
+                                });
+                            }
+                        })
+                        .response
+                        .on_hover_text(t.color_map_hint);
+                    info_panel::observe(&mut self.hovered_info, &combo, || {
+                        info_panel::spectrum_param(
+                            t,
+                            s.language,
+                            info_panel::SpectrumParam::ColorMap,
+                        )
+                    });
+                });
+                let swatch_w = ui.available_width().max(24.0);
+                let (swatch_r, swatch_resp) =
+                    ui.allocate_exact_size(vec2(swatch_w, 6.0), Sense::hover());
+                if ui.is_rect_visible(swatch_r) {
+                    let painter = ui.painter();
+                    let steps = 32usize;
+                    let step_w = swatch_r.width() / steps as f32;
+                    for i in 0..steps {
+                        let t_pos = (i as f32 + 0.5) / steps as f32;
+                        let [r, g, b] = s.view.palette.sample(t_pos);
+                        let seg = Rect::from_min_max(
+                            pos2(swatch_r.left() + i as f32 * step_w, swatch_r.top()),
+                            pos2(
+                                swatch_r.left() + (i + 1) as f32 * step_w + 0.5,
+                                swatch_r.bottom(),
+                            ),
+                        );
+                        painter.rect_filled(
+                            seg,
+                            CornerRadius::ZERO,
+                            egui::Color32::from_rgb(r, g, b),
+                        );
+                    }
+                    painter.rect_stroke(
+                        swatch_r,
+                        CornerRadius::ZERO,
+                        Stroke::new(0.5, pal.border),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                let swatch_resp = swatch_resp.on_hover_text(t.color_map_hint);
+                info_panel::observe(&mut self.hovered_info, &swatch_resp, || {
+                    info_panel::spectrum_param(t, s.language, info_panel::SpectrumParam::ColorMap)
                 });
                 ui.horizontal(|ui| {
                     muted_label(ui, &format!("{}:", t.peak_hold), pal);

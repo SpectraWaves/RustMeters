@@ -39,6 +39,14 @@ fn axes_round_trip_and_match_nyquist() {
         .validate()
         .is_err()
     );
+    assert!(
+        View {
+            color_bars_opacity: 1.5,
+            ..log
+        }
+        .validate()
+        .is_err()
+    );
 }
 
 fn read_image(device: &Device, queue: &Queue, format: TextureFormat, meters: &Meters) -> Vec<u8> {
@@ -188,6 +196,50 @@ fn exercise(device: &Device, queue: &Queue, format: TextureFormat) {
     assert!(meters.stats().uploaded_bytes - before.uploaded_bytes < 512);
     let recolored = read_image(device, queue, format, &meters);
     assert_ne!(pixel(&recolored, 255, 60), rgb(255, 60));
+
+    // Spectrum Color Bars fill vertically above the Mid/Side curves and follow
+    // the active Color Map palette with only a uniform update.
+    assert!(
+        rgb(40, 12)[2] > 40,
+        "default Both mode missing color bar above line: {:?}",
+        rgb(40, 12)
+    );
+    let spec_both = rgb(40, 12);
+    let spec_upload = meters.stats().uploaded_bytes;
+    view.spectrum_mode = render_engine::SpectrumMode::Fft;
+    view.palette = Palette::Aurora;
+    meters.prepare(device, queue, &view, &layout, Some(&s));
+    let spec_fft = read_image(device, queue, format, &meters);
+    assert!(
+        pixel(&spec_fft, 40, 12)[2] < spec_both[2],
+        "FFT mode should not render color bar above line"
+    );
+    view.spectrum_mode = render_engine::SpectrumMode::ColorBars;
+    view.palette = Palette::Inferno;
+    meters.prepare(device, queue, &view, &layout, Some(&s));
+    let spec_inferno = read_image(device, queue, format, &meters);
+    assert_ne!(
+        pixel(&spec_inferno, 40, 12),
+        spec_both,
+        "Color Bars should follow Color Map palette"
+    );
+    assert!(
+        pixel(&spec_inferno, 40, 47)[0] > pixel(&spec_inferno, 40, 47)[2],
+        "Inferno Color Bars should be warm at -36 dB: {:?}",
+        pixel(&spec_inferno, 40, 47)
+    );
+    view.color_bars_opacity = 0.0;
+    meters.prepare(device, queue, &view, &layout, Some(&s));
+    let spec_hidden = read_image(device, queue, format, &meters);
+    assert!(
+        pixel(&spec_hidden, 40, 12)[0] < 30,
+        "zero opacity should hide Color Bars: {:?}",
+        pixel(&spec_hidden, 40, 12)
+    );
+    assert!(meters.stats().uploaded_bytes - spec_upload < 1024);
+    view.spectrum_mode = render_engine::SpectrumMode::Both;
+    view.color_bars_opacity = 0.85;
+    view.palette = Palette::Ember;
 
     // Switch styles on the same frozen frame. A pure side signal must cross
     // the center horizontally, with a halo only in Glow mode.

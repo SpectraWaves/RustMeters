@@ -2,7 +2,7 @@ use crate::{i18n::Strings, theme::*};
 use analysis_engine::{Channel, Window};
 use app_config::{Layout, Settings};
 use egui::{Slider, Ui};
-use render_engine::{Palette, Scale};
+use render_engine::{Palette, Scale, SpectrumMode};
 
 pub fn layout(ui: &mut Ui, t: &Strings, layout: &mut Layout) {
     egui::ComboBox::from_id_salt("layout")
@@ -88,6 +88,18 @@ pub fn show(ui: &mut Ui, s: &mut Settings) {
         Slider::new(&mut a.release_ms, 0.0..=5000.)
             .logarithmic(true)
             .text(t.release),
+    );
+    ui.horizontal(|ui| {
+        ui.label(t.mode_label);
+        for mode in SpectrumMode::ALL {
+            ui.selectable_value(&mut v.spectrum_mode, mode, t.spectrum_mode_label(mode));
+        }
+    });
+    ui.add_enabled(
+        v.spectrum_mode != SpectrumMode::Fft,
+        Slider::new(&mut v.color_bars_opacity, 0.0..=1.0)
+            .fixed_decimals(2)
+            .text(t.opacity_label),
     );
     ui.checkbox(&mut v.peak_hold, t.peak_hold);
     ui.add_enabled(

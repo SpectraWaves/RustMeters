@@ -11,7 +11,7 @@ struct Params {
     db: vec4f,                // floor, ceiling, display gain dB, linear gain
     ring: Ring,
     tile: vec4u,              // width, rows per time slice, slices per layer
-    options: vec4u,           // sRGB target, peak hold, multiband, ribbon palette or 0
+    options: vec4u,           // [srgb|dpi*1000<<16, side|spec_mode<<1|bar_alpha*1000<<16, multiband, ribbon]
     lut: array<vec4f, 6>,
 }
 
@@ -89,8 +89,12 @@ fn vertex(@builtin(vertex_index) id: u32, @location(0) span_info: vec4f, @locati
     var data = values;
     if plot == 6u {
         data = (values + p.db.z - p.db.x) / (p.db.y - p.db.x);
-        let high = select(max(data.x,data.y),max(max(data.x,data.y),max(data.z,data.w)),p.options.y != 0u);
-        uv.y *= saturate(high + 2.0 * d * size.w);
+        let show_side = (p.options.y & 1u) != 0u;
+        let spec_mode = (p.options.y >> 1u) & 3u;
+        let high = select(max(data.x,data.y),max(max(data.x,data.y),max(data.z,data.w)),show_side);
+        if spec_mode == 0u {
+            uv.y *= saturate(high + 2.0 * d * size.w);
+        }
     } else if plot == 8u && p.options.w != 0u {
         let ends = saturate(values.xy * (p.db.w * 0.5) + 0.5);
         let lo = min(0.5,ends.x);

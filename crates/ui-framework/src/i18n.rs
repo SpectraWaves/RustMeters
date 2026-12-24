@@ -2,7 +2,7 @@ use analysis_engine::Channel;
 use app_config::{
     Channel2, Language, Layout, Loudness, ModuleKind, Settings, SourceAccessMode, WaveformHistory,
 };
-use render_engine::{StereoStyle, WaveformColorMode};
+use render_engine::{SpectrumMode, StereoStyle, WaveformColorMode};
 
 pub(crate) struct Strings {
     pub language: Language,
@@ -89,6 +89,8 @@ pub(crate) struct Strings {
     pub reset_loudness_hint: &'static str,
     pub spectrum: &'static str,
     pub scale: &'static str,
+    pub mode_label: &'static str,
+    pub opacity_label: &'static str,
     pub spectrogram: &'static str,
     pub floor: &'static str,
     pub map_label: &'static str,
@@ -296,6 +298,8 @@ const EN: Strings = Strings {
     reset_loudness_hint: "Reset integrated loudness & peak hold (R)",
     spectrum: "Spectrum",
     scale: "Scale",
+    mode_label: "Mode",
+    opacity_label: "Opacity",
     spectrogram: "Spectrogram",
     floor: "Floor",
     map_label: "Map",
@@ -310,7 +314,7 @@ const EN: Strings = Strings {
     modules_card_title: "Enable/Disable Modules",
     theme: "Theme",
     color_map: "Color Map",
-    color_map_hint: "Apply to Waveform, Spectrogram and Terrain in Color Map mode",
+    color_map_hint: "Apply to Spectrum Color Bars, Spectrogram, Waveform and Terrain",
     audio_source: "Audio Source",
     default_output: "Default Output (All OS Audio)",
     default_input: "Default Input",
@@ -503,6 +507,8 @@ const ID: Strings = Strings {
     reset_loudness_hint: "Atur ulang loudness terintegrasi & tahan puncak (R)",
     spectrum: "Spektrum",
     scale: "Skala",
+    mode_label: "Mode",
+    opacity_label: "Opasitas",
     spectrogram: "Spektrogram",
     floor: "Bawah",
     map_label: "Peta",
@@ -517,7 +523,7 @@ const ID: Strings = Strings {
     modules_card_title: "Aktifkan/Nonaktifkan Modul",
     theme: "Tema",
     color_map: "Peta Warna",
-    color_map_hint: "Terapkan ke Bentuk Gelombang, Spektrogram, dan Terrain dalam mode Peta Warna",
+    color_map_hint: "Terapkan ke Batang Warna Spektrum, Spektrogram, Bentuk Gelombang, dan Terrain",
     audio_source: "Sumber Audio",
     default_output: "Output Default (Semua Audio OS)",
     default_input: "Input Default",
@@ -750,6 +756,21 @@ impl Strings {
         }
     }
 
+    pub fn spectrum_mode_label(&self, mode: SpectrumMode) -> &'static str {
+        match self.language {
+            Language::En => match mode {
+                SpectrumMode::Fft => "FFT",
+                SpectrumMode::ColorBars => "Color Bars",
+                SpectrumMode::Both => "Both",
+            },
+            Language::Id => match mode {
+                SpectrumMode::Fft => "FFT",
+                SpectrumMode::ColorBars => "Batang Warna",
+                SpectrumMode::Both => "Keduanya",
+            },
+        }
+    }
+
     pub fn color_mode_label(&self, mode: WaveformColorMode) -> &'static str {
         match self.language {
             Language::En => match mode {
@@ -828,5 +849,13 @@ fn indonesian_strings_cover_the_same_surface() {
     assert_eq!(id.loudness_label(Loudness::Momentary), "Sesaat (400ms)");
     assert_eq!(id.channel_label(Channel::Left), "Kiri");
     assert_eq!(EN.module_label(ModuleKind::Spectrum), "Spectrum");
+    assert_eq!(
+        id.spectrum_mode_label(SpectrumMode::ColorBars),
+        "Batang Warna"
+    );
+    assert_eq!(
+        EN.spectrum_mode_label(SpectrumMode::ColorBars),
+        "Color Bars"
+    );
     assert_ne!(EN.tab_modules, ID.tab_modules);
 }

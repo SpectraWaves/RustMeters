@@ -29,6 +29,19 @@ pub enum Palette {
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u32)]
+pub enum SpectrumMode {
+    Fft = 0,
+    ColorBars = 1,
+    #[default]
+    Both = 2,
+}
+
+impl SpectrumMode {
+    pub const ALL: [Self; 3] = [Self::Fft, Self::ColorBars, Self::Both];
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WaveformColorMode {
     Static,
     #[default]
@@ -161,6 +174,9 @@ pub struct View {
     pub stereo_width: f32,
     pub multiband: bool,
     pub peak_hold: bool,
+    pub spectrum_mode: SpectrumMode,
+    /// Opacity of the Spectrum Color Bars overlay (0.0..=1.0).
+    pub color_bars_opacity: f32,
     /// A single full-band envelope, colored by the relative band levels.
     pub ribbon: bool,
     /// Accent color for Static waveform & spectrum line (sRGB 0..1).
@@ -185,6 +201,8 @@ impl Default for View {
             stereo_width: 1.,
             multiband: false,
             peak_hold: true,
+            spectrum_mode: SpectrumMode::Both,
+            color_bars_opacity: 0.85,
             ribbon: false,
             accent_rgb: [0.66, 0.75, 0.87],
             meter_bg_rgb: [0.0, 0.0, 0.0],
@@ -212,6 +230,9 @@ impl View {
         }
         if !self.dpi_scale.is_finite() || !(0.5..=6.0).contains(&self.dpi_scale) {
             return Err("DPI scale must be between 0.5 and 6.0");
+        }
+        if !self.color_bars_opacity.is_finite() || !(0.0..=1.0).contains(&self.color_bars_opacity) {
+            return Err("Color bars opacity must be between 0.0 and 1.0");
         }
         Ok(())
     }
