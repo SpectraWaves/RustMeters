@@ -11,5 +11,5 @@ analysis-engine.workspace = true
 render-engine.workspace = true
 audio-capture.workspace = true
 egui.workspace = true
-epaint_default_fonts = "=0.38.0"
+epaint_default_fonts = "=0.38.1"
 app-config.workspace = true
