@@ -6,8 +6,8 @@
 #   rpmbuild -bb packaging/rpm/rustmeters.spec \
 #     --define "_sourcedir $PWD/dist" --define "_builddir $PWD/dist/build" ...
 # or, more simply, from the tarball in a clean tree:
-#   tar xf rustmeters-0.5.2.tar.gz
-#   rpmbuild -bb rustmeters-0.5.2/packaging/rpm/rustmeters.spec \
+#   tar xf rustmeters-0.5.3.tar.gz
+#   rpmbuild -bb rustmeters-0.5.3/packaging/rpm/rustmeters.spec \
 #     -D "_topdir $PWD/rpmbuild"   (after placing the tarball in SOURCES/)
 # Fedora/RHEL policy builds are offline: vendor the crates first with
 # `cargo vendor` (scripts/make-source-tarball.sh --vendor does this) and
@@ -20,13 +20,13 @@
 %global debug_package %{nil}
 
 Name:           rustmeters
-Version:        0.5.2
+Version:        0.5.3
 Release:        1%{?dist}
 Summary:        Native real-time audio metering application
 
 License:        AGPL-3.0-only
 URL:            https://github.com/SpectraWaves/rustmeters
-# Releases are expected as git tags "v0.5.2" matching Cargo.toml.
+# Releases are expected as git tags "v0.5.3" matching Cargo.toml.
 Source0:        https://github.com/SpectraWaves/rustmeters/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
 
 BuildRequires:  cargo
@@ -120,6 +120,10 @@ install -D -m 0644 config/presets/analysis.toml \
 %{_datadir}/rustmeters/presets/analysis.toml
 
 %changelog
+* Thu Dec 24 2026 SpectraWaves <spectrawaves@users.noreply.github.com> - 0.5.3-1
+- Release v0.5.3: Spectrum Color Bars mode (FFT / Color Bars / Both) with
+  opacity and Color Map controls, and a Linux window-icon build fix.
+
 * Thu Dec 24 2026 SpectraWaves <spectrawaves@users.noreply.github.com> - 0.5.2-1
 - Release v0.5.2: V-Sync toggle in Studio settings and minibar footer,
   live present-mode switching, and V-Sync persistence in settings.

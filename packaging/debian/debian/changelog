@@ -1,9 +1,9 @@
-rustmeters (0.5.2-1) unstable; urgency=medium
+rustmeters (0.5.3-1) unstable; urgency=medium
 
-  * Release v0.5.2: V-Sync toggle in Studio settings and minibar footer,
-    live present-mode switching, and V-Sync persistence in settings.
+  * Release v0.5.3: Spectrum Color Bars mode (FFT / Color Bars / Both) with
+    opacity and Color Map controls, and a Linux window-icon build fix.
 
- -- SpectraWaves <spectrawaves@users.noreply.github.com>  Thu, 24 Dec 2026 01:30:00 +0800
+ -- SpectraWaves <spectrawaves@users.noreply.github.com>  Thu, 24 Dec 2026 11:08:38 +0700
 
 rustmeters (0.1.0-1) unstable; urgency=medium
 

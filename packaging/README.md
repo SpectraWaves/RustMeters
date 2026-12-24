@@ -101,14 +101,14 @@ Requires: `base-devel cargo rust pkgconf alsa-lib wayland libxkbcommon librsvg g
 (`makepkg -si` installs the entries in `depends`/`makedepends` when using `-s`).
 
 ```bash
-# 1) from the git tag v0.5.2 (once the release is tagged):
+# 1) from the git tag v0.5.3 (once the release is tagged):
 cp packaging/arch/PKGBUILD /tmp/build-rustmeters/
 cd /tmp/build-rustmeters
 makepkg -si            # makepkg must not be run as root
 
 # 2) or from a local source tarball (no tag):
 scripts/make-source-tarball.sh
-mkdir -p /tmp/pkg && tar xf dist/rustmeters-0.5.2.tar.gz -C /tmp/pkg
+mkdir -p /tmp/pkg && tar xf dist/rustmeters-0.5.3.tar.gz -C /tmp/pkg
 # in the working copy of the PKGBUILD, change source= to
 #   source=("$pkgname-$pkgver.tar.gz")  and sha256sums to the file's hash,
 # then run makepkg -si in the directory containing PKGBUILD + tarball.
@@ -135,11 +135,11 @@ sudo apt install build-essential debhelper cargo rustc pkg-config \
 scripts/make-source-tarball.sh --vendor --orig
 
 mkdir -p ~/build && cd ~/build
-tar xf ~/path/to/repo/dist/rustmeters_0.5.2.orig.tar.gz
-cd rustmeters-0.5.2
+tar xf ~/path/to/repo/dist/rustmeters_0.5.3.orig.tar.gz
+cd rustmeters-0.5.3
 cp -r ~/path/to/repo/packaging/debian/debian ./debian
-dpkg-buildpackage -us -uc        # binary package -> ../rustmeters_0.5.2-1_amd64.deb
-sudo dpkg -i ../rustmeters_0.5.2-1_amd64.deb
+dpkg-buildpackage -us -uc        # binary package -> ../rustmeters_0.5.3-1_amd64.deb
+sudo dpkg -i ../rustmeters_0.5.3-1_amd64.deb
 ```
 
 Library `Depends` are resolved by debhelper from `${shlibs:Depends}`
@@ -160,7 +160,7 @@ sudo dnf install rpm-build cargo rust pkgconf-pkgconfig alsa-lib-devel \
 scripts/make-source-tarball.sh --vendor
 
 mkdir -p ~/rpmbuild/SOURCES
-cp dist/rustmeters-0.5.2.tar.gz ~/rpmbuild/SOURCES/
+cp dist/rustmeters-0.5.3.tar.gz ~/rpmbuild/SOURCES/
 rpmbuild -bb packaging/rpm/rustmeters.spec
 
 sudo dnf install ~/rpmbuild/RPMS/$(uname -m)/rustmeters-*.rpm

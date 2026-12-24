@@ -61,7 +61,7 @@ dependencies = [
 
 [[package]]
 name = "analysis-engine"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "audio-core",
  "crossbeam-queue",
@@ -102,7 +102,7 @@ dependencies = [
 
 [[package]]
 name = "app-config"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "analysis-engine",
  "render-engine",
@@ -114,7 +114,7 @@ dependencies = [
 
 [[package]]
 name = "app-update"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "minisign",
  "reqwest",
@@ -178,7 +178,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
 name = "audio-capture"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "audio-core",
  "audio-ipc",
@@ -191,14 +191,14 @@ dependencies = [
 
 [[package]]
 name = "audio-core"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "audio-ipc"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "audio-core",
 ]
@@ -637,7 +637,7 @@ checksum = "0c87e182de0887fd5361989c677c4e8f5000cd9491d6d563161a8f3a5519fc7f"
 
 [[package]]
 name = "desktop"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "analysis-engine",
  "app-config",
@@ -729,7 +729,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "dsp-core"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "biquad",
  "realfft",
@@ -2406,7 +2406,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "plugin-bridge"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "audio-capture",
  "audio-core",
@@ -2714,7 +2714,7 @@ dependencies = [
 
 [[package]]
 name = "render-engine"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "analysis-engine",
  "bytemuck",
@@ -2921,7 +2921,7 @@ dependencies = [
 
 [[package]]
 name = "rustmeters-vst3"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "audio-core",
  "libloading 0.9.1",
@@ -3572,7 +3572,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "ui-framework"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "analysis-engine",
  "app-config",
@@ -4069,7 +4069,7 @@ dependencies = [
 
 [[package]]
 name = "window-dock"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "rustix 1.1.6",
  "serde_json",
