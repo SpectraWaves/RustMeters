@@ -24,7 +24,7 @@ cpal = "0.18.2"
 wasapi = "0.28.0"
 rtrb = "0.4.1"
 realfft = { version = "3.5.1", default-features = false }
-wgpu = { version = "30.0", default-features = false, features = ["std", "dx12", "vulkan", "metal", "wgsl"] }
+wgpu = { version = "31.0", default-features = false, features = ["std", "dx12", "vulkan", "metal", "wgsl"] }
 winit = { version = "0.30.13", default-features = false, features = ["rwh_06","x11","wayland","wayland-dlopen"] }
 egui = "0.38.1"
 egui-wgpu = { version = "0.38.1", default-features = false }
