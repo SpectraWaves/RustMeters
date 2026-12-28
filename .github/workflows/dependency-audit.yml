@@ -34,7 +34,7 @@ jobs:
           key: dependency-audit-linux
           cache-on-failure: true
       - name: Install audit tools
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
         with:
           tool: cargo-deny@0.22.3,cargo-audit@0.23.0
           fallback: none
